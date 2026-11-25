@@ -192,6 +192,7 @@ export interface AppearanceSettings {
   fontSize: number; // base font size in px
   lineHeight: number;
   sectionSpacing: number; // spacing between sections in px
+  entrySpacing: number; // spacing between entries in px
   margins: {
     top: number;
     bottom: number;
@@ -199,6 +200,7 @@ export interface AppearanceSettings {
     right: number;
   };
   dateFormat: "MMM YYYY" | "MM/YYYY" | "YYYY-MM" | "MMMM YYYY";
+  accentElements: ("headings" | "borders" | "bullets" | "sidebar" | "header-band" | "shapes")[];
 }
 
 export interface Resume {
@@ -235,8 +237,10 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   fontSize: 11,
   lineHeight: 1.5,
   sectionSpacing: 16,
+  entrySpacing: 8,
   margins: { top: 20, bottom: 20, left: 20, right: 20 },
   dateFormat: "MMM YYYY",
+  accentElements: ["headings", "borders"],
 };
 
 export const ATS_SAFE_FONTS = [
@@ -263,3 +267,28 @@ export const ACCENT_COLOR_PRESETS = [
   "#7c3aed", // Violet
   "#db2777", // Pink
 ] as const;
+
+// Template layout configuration - single source of truth for both HTML preview and PDF
+export interface TemplateLayoutConfig {
+  // Layout
+  columns: "single" | "two-column";
+  sidebarWidth?: string; // e.g., "40%" for two-column
+  headerStyle: "default" | "ruled" | "band" | "accent-shapes";
+
+  // Typography
+  headingStyle: "uppercase" | "capitalize" | "normal";
+  headingDecoration: "none" | "underline" | "left-border" | "accent-line";
+
+  // Spacing
+  sectionGap: string;
+  entryGap: string;
+
+  // Visual
+  useAccentColor: boolean;
+  accentElements: ("headings" | "borders" | "bullets" | "sidebar" | "header-band" | "shapes")[];
+
+  // Page breaks
+  avoidBreakBefore: string[]; // Section types to avoid page break before
+  avoidBreakAfter: string[];  // Section types to avoid page break after
+  avoidBreakInside: string[]; // Section types to avoid breaking inside
+}

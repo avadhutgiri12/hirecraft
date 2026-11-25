@@ -50,11 +50,11 @@ app/
     ├── layout.tsx             # Dashboard layout with top nav
     ├── dashboard/
     │   └── page.tsx           # Dashboard (/dashboard)
-    └── settings/
-        └── page.tsx           # AI settings (to be built)
+    ├── settings/
+    │   └── page.tsx           # AI settings page
     └── builder/
         └── [id]/
-            └── page.tsx       # Builder wizard (to be built)
+            └── page.tsx       # Builder wizard
 
 components/
 ├── ui/                        # shadcn/ui components (18 installed)

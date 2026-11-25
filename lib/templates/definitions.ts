@@ -1,4 +1,4 @@
-import type { TemplateConfig, TemplateId, AppearanceSettings } from "@/lib/store/types";
+import type { TemplateConfig, TemplateId, AppearanceSettings, TemplateLayoutConfig } from "@/lib/store/types";
 
 export const TEMPLATE_DEFINITIONS: Record<TemplateId, TemplateConfig> = {
   classic: {
@@ -58,32 +58,6 @@ export function getTemplateConfig(templateId: TemplateId): TemplateConfig {
 
 export function getAllTemplates(): TemplateConfig[] {
   return Object.values(TEMPLATE_DEFINITIONS);
-}
-
-// Template-specific layout configurations
-// These are used by both HTML preview and PDF generation for consistency
-export interface TemplateLayoutConfig {
-  // Layout
-  columns: "single" | "two-column";
-  sidebarWidth?: string; // e.g., "40%" for two-column
-  headerStyle: "default" | "ruled" | "band" | "accent-shapes";
-
-  // Typography
-  headingStyle: "uppercase" | "capitalize" | "normal";
-  headingDecoration: "none" | "underline" | "left-border" | "accent-line";
-
-  // Spacing
-  sectionGap: string;
-  entryGap: string;
-
-  // Visual
-  useAccentColor: boolean;
-  accentElements: ("headings" | "borders" | "bullets" | "sidebar" | "header-band" | "shapes")[];
-
-  // Page breaks
-  avoidBreakBefore: string[]; // Section types to avoid page break before
-  avoidBreakAfter: string[];  // Section types to avoid page break after
-  avoidBreakInside: string[]; // Section types to avoid breaking inside
 }
 
 export const TEMPLATE_LAYOUTS: Record<TemplateId, TemplateLayoutConfig> = {
