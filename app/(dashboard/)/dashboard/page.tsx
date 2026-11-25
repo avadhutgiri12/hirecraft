@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Edit, Copy, Trash2, MoreVertical, FileText, Zap, Download, CheckCircle, Settings } from "lucide-react";
+import { Plus, Edit, Copy, Trash2, MoreVertical, FileText, Zap, Download, CheckCircle, Settings, Cog } from "lucide-react";
 import { useResumeStore, selectResumes } from "@/lib/store/resumeStore";
 import type { Section } from "@/lib/store/types";
 import { Button } from "@/components/ui/button";
@@ -115,6 +115,10 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex gap-3">
+            <Button variant="outline" onClick={() => router.push("/dashboard/settings")}>
+              <Cog className="h-4 w-4 mr-2" />
+              Settings
+            </Button>
             <Button variant="outline" onClick={() => handleCreateResume(false)}>
               <Plus className="h-4 w-4 mr-2" />
               Blank Resume
