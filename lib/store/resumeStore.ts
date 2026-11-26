@@ -9,6 +9,7 @@ import type {
   TemplateId,
 } from "./types";
 import { DEFAULT_APPEARANCE } from "./types";
+import { calculateATSScore, type ATSScoreResult } from "../ats";
 
 const STORAGE_KEY = "hirecraft:v1";
 const STORAGE_VERSION = 1;
@@ -187,6 +188,8 @@ interface ResumeState {
   setTemplate: (resumeId: string, templateId: TemplateId) => void;
   setJobDescription: (resumeId: string, jd: string) => void;
   setATSScore: (resumeId: string, score: number, breakdown: Record<string, number>) => void;
+  calculateATSScore: (resumeId: string) => ATSScoreResult | null;
+  refreshATSScore: (resumeId: string) => void;
   clearSampleData: (resumeId: string) => void;
   importResumes: (resumes: Resume[]) => void;
 }
@@ -275,6 +278,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       addSection: (resumeId: string, section: Section) => {
@@ -289,6 +293,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       removeSection: (resumeId: string, sectionId: string) => {
@@ -303,6 +308,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       reorderSections: (resumeId: string, sectionIds: string[]) => {
@@ -322,6 +328,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       updateAppearance: (resumeId: string, appearance: Partial<AppearanceSettings>) => {
@@ -336,6 +343,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       setTemplate: (resumeId: string, templateId: TemplateId) => {
@@ -350,6 +358,7 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
       setJobDescription: (resumeId: string, jd: string) => {
@@ -364,6 +373,21 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
+        // Auto-refresh ATS score when job description changes
+        get().refreshATSScore(resumeId);
+      },
+
+      calculateATSScore: (resumeId: string): ATSScoreResult | null => {
+        const resume = get().resumes.find((r) => r.id === resumeId);
+        if (!resume) return null;
+        return calculateATSScore(resume);
+      },
+
+      refreshATSScore: (resumeId: string) => {
+        const result = get().calculateATSScore(resumeId);
+        if (result) {
+          get().setATSScore(resumeId, result.score, result.breakdown.sections);
+        }
       },
 
       setATSScore: (resumeId: string, score: number, breakdown: Record<string, number>) => {

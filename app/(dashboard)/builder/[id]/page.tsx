@@ -24,6 +24,7 @@ import { BuilderPreview } from "@/components/builder/BuilderPreview";
 import { BuilderWizard } from "@/components/builder/BuilderWizard";
 import { AppearancePanel } from "@/components/builder/AppearancePanel";
 import { SectionEditor } from "@/components/builder/SectionEditor";
+import { ATSPanel } from "@/components/builder/ATSPanel";
 import { downloadPdf } from "@/lib/export/pdf";
 import { downloadDocx, isDocxSupported } from "@/lib/export/docx";
 
@@ -42,6 +43,8 @@ export default function BuilderPage() {
   const setTemplate = useResumeStore((state) => state.setTemplate);
   const setJobDescription = useResumeStore((state) => state.setJobDescription);
   const setATSScore = useResumeStore((state) => state.setATSScore);
+  const calculateATSScore = useResumeStore((state) => state.calculateATSScore);
+  const refreshATSScore = useResumeStore((state) => state.refreshATSScore);
 
   const activeProvider = useAIStore(selectActiveProvider);
   const hasAIKey = !!activeProvider?.apiKey;
@@ -53,8 +56,6 @@ export default function BuilderPage() {
   const [showAppearance, setShowAppearance] = useState(false);
   const [showATS, setShowATS] = useState(false);
   const [jobDescription, setJobDescriptionState] = useState(resume?.jobDescription || "");
-  const [atsScore, setAtsScore] = useState(resume?.atsScore || 0);
-  const [atsBreakdown, setAtsBreakdown] = useState<Record<string, number>>(resume?.atsBreakdown || {});
 
   // Debounced autosave
   const saveTimeoutRef = useMemo(() => ({ current: null as NodeJS.Timeout | null }), []);
@@ -98,25 +99,6 @@ export default function BuilderPage() {
     setJobDescriptionState(jd);
     setJobDescription(resumeId, jd);
   }, [resumeId, setJobDescription]);
-
-  // Handle ATS score calculation (placeholder - will be implemented in Phase 6)
-  const calculateATS = useCallback(() => {
-    // TODO: Implement in Phase 6
-    const score = 75; // Placeholder
-    const breakdown = {
-      contact: 15,
-      sections: 20,
-      summary: 10,
-      bullets: 15,
-      skills: 10,
-      length: 5,
-      formatting: 10,
-      keywords: 10,
-    };
-    setAtsScore(score);
-    setAtsBreakdown(breakdown);
-    setATSScore(resumeId, score, breakdown);
-  }, [resumeId, setATSScore]);
 
   // Handler for section reordering
   const handleReorderSections = useCallback((sectionIds: string[]) => {
@@ -218,8 +200,8 @@ export default function BuilderPage() {
                       {getTemplateConfig(resume.templateId).name}
                     </Badge>
                     <span className="hidden sm:inline">•</span>
-                    <Badge variant={atsScore > 0 ? "default" : "secondary"} className="text-[10px]">
-                      {atsScore > 0 ? `ATS: ${atsScore}%` : "Not scored"}
+                    <Badge variant={resume.atsScore && resume.atsScore > 0 ? "default" : "secondary"} className="text-[10px]">
+                      {resume.atsScore && resume.atsScore > 0 ? `ATS: ${resume.atsScore}%` : "Not scored"}
                     </Badge>
                     <span className="hidden sm:inline">•</span>
                     <span>{completionPercentage}% complete</span>
@@ -339,7 +321,7 @@ export default function BuilderPage() {
                   // TODO: Add custom section dialog
                 }}
                 completionPercentage={completionPercentage}
-                atsScore={atsScore}
+                atsScore={resume.atsScore || 0}
               />
             </aside>
 
@@ -383,63 +365,15 @@ export default function BuilderPage() {
               )}
 
               {activeTab === "ats" && (
-                <div className="space-y-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Zap className="h-5 w-5 text-blue-600" />
-                        ATS Score
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-center py-8">
-                        <div className="text-6xl font-bold text-blue-600">{atsScore}%</div>
-                        <p className="text-neutral-500 mt-2">Overall ATS Compatibility</p>
-                        <Button variant="outline" onClick={calculateATS} className="mt-4">
-                          Recalculate
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Category Breakdown</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        {Object.entries(atsBreakdown).map(([category, score]) => (
-                          <div key={category} className="space-y-1">
-                            <div className="flex justify-between text-sm">
-                              <span className="capitalize">{category.replace("_", " ")}</span>
-                              <span className="font-medium">{score}%</span>
-                            </div>
-                            <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-blue-600 rounded-full transition-all"
-                                style={{ width: `${score}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="border-blue-200 bg-blue-50">
-                    <CardContent className="pt-6">
-                      <Alert className="border-blue-200 bg-blue-50 text-blue-800">
-                        <AlertDescription className="flex items-start gap-2">
-                          <Zap className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <strong>Rule-based scoring (Phase 6):</strong> Full ATS analysis with keyword
-                            extraction, bullet quality checks, and prioritized fixes coming in Phase 6.
-                          </div>
-                        </AlertDescription>
-                      </Alert>
-                    </CardContent>
-                  </Card>
-                </div>
+                <ATSPanel
+                  resume={resume}
+                  onRecalculate={() => {
+                    const result = calculateATSScore(resumeId);
+                    if (result) {
+                      refreshATSScore(resumeId);
+                    }
+                  }}
+                />
               )}
             </div>
 
