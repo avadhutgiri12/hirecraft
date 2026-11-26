@@ -314,9 +314,9 @@
   .shadow-card { box-shadow: var(--shadow-card); }
 
   /* Transitions */
-  .transition-fast { transition-duration: var(--transition-fast); }
-  .transition-normal { transition-duration: var(--transition-normal); }
-  .transition-slow { transition-duration: var(--transition-slow); }
+  .transition-fast { transition: all var(--transition-fast); }
+  .transition-normal { transition: all var(--transition-normal); }
+  .transition-slow { transition: all var(--transition-slow); }
 
   /* Fluid type steps */
   .text-fluid-xs { font-size: var(--text-xs); }
@@ -359,11 +359,10 @@
 
   /* Motion helpers */
   .motion-fade-up {
-    opacity: 0;
-    transform: translateY(16px);
-    animation: motion-fade-up var(--transition-slow) ease-out forwards;
+    animation: motion-fade-up 350ms ease-out both;
   }
   @keyframes motion-fade-up {
+    from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }
   }
   .motion-delay-1 { animation-delay: 60ms; }

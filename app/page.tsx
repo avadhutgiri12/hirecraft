@@ -120,7 +120,7 @@ export default function LandingPage() {
         <section className="hc-section relative overflow-hidden">
           <div className="hc-container">
             <div className="hc-grid lg:grid-cols-[1fr_420px] gap-8 lg:gap-12 items-start">
-              <div className="motion-fade-up">
+              <div>
                 <Badge className="mb-4 inline-flex items-center gap-1.5 bg-accent-light text-accent border-accent-faint px-3 py-1 text-sm font-medium rounded-square">
                   <Zap className="h-3 w-3" />
                   <span>100% Free · No Sign-up · Optional BYOK AI</span>
@@ -158,12 +158,12 @@ export default function LandingPage() {
                 </p>
               </div>
 
-              <div className="relative motion-fade-up motion-delay-2" id="hero-resume">
+              <div className="relative w-full max-w-[420px] mx-auto lg:mx-0" id="hero-resume">
                 <div className="bg-neutral-100 rounded-square p-3 shadow-float">
                   <div className="bg-white shadow-card rounded-square overflow-hidden aspect-[210/297] relative">
                     <div
-                      className="origin-top-left pointer-events-none"
-                      style={{ width: "794px", transform: "scale(0.49)" }}
+                      className="origin-top-left pointer-events-none scale-[0.38] sm:scale-[0.49]"
+                      style={{ width: "794px" }}
                     >
                       <ModernTemplate resume={HERO_RESUME} appearance={effectiveHeroAppearance} />
                     </div>
