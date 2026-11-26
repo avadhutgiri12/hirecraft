@@ -417,7 +417,3 @@ function ResumeRow({
     </Card>
   );
 }
-
-// Need React for useState, format
-import React, { useState } from "react";
-import { CheckCircle } from "lucide-react";
