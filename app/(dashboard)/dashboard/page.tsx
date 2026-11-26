@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Edit, Copy, Trash2, MoreVertical, FileText, Zap, Download, CheckCircle, Settings, Cog, ChevronRight } from "lucide-react";
 import { useResumeStore, selectResumes } from "@/lib/store/resumeStore";
-import type { Section } from "@/lib/store/types";
+import type { Section, Resume } from "@/lib/store/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -227,6 +227,7 @@ export default function DashboardPage() {
                   onRename={() => handleRename(resume.id, resume.name)}
                   onDelete={() => handleDelete(resume.id)}
                   index={index}
+                  templateComponents={templateComponents}
                 />
               );
             })}
@@ -281,7 +282,7 @@ export default function DashboardPage() {
    RESUME ROW — List item with expandable preview, no hover shadows, no stat cards
    ============================================================================ */
 interface ResumeRowProps {
-  resume: { id: string; name: string; templateId: string; updatedAt: string; atsScore?: number; sections?: Section[] };
+  resume: Resume;
   templateName: string;
   completion: number;
   atsScore: number;
@@ -294,6 +295,7 @@ interface ResumeRowProps {
   onRename: () => void;
   onDelete: () => void;
   index: number;
+  templateComponents: Record<string, React.ComponentType<{ resume: Resume; appearance: any }>>;
 }
 
 function ResumeRow({
@@ -310,6 +312,7 @@ function ResumeRow({
   onRename,
   onDelete,
   index,
+  templateComponents,
 }: ResumeRowProps) {
   return (
     <Card variant="sunken" className="motion-fade-up overflow-hidden" style={{ animationDelay: `${index * 60}ms` }}>
