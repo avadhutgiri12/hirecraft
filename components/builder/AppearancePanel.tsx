@@ -91,13 +91,14 @@ export function AppearancePanel({
                         onClick={() => onTemplateChange(template.id)}
                       >
                         <div className="w-full h-16 bg-neutral-100 rounded border relative overflow-hidden" style={{ borderColor: isActive ? currentAccent.value : "transparent" }}>
-                          {/* Mini template preview */}
-                          <div className="absolute inset-0 p-1" style={{ fontSize: "4px", lineHeight: "1.2" }}>
-                            <div className="h-2 bg-blue-600 rounded mb-1" style={{ width: "60%" }} />
-                            <div className="h-1 bg-neutral-400 rounded mb-1" style={{ width: "40%" }} />
-                            <div className="h-1 bg-neutral-400 rounded mb-1" style={{ width: "80%" }} />
-                            <div className="h-3 bg-neutral-200 rounded" style={{ width: "100%" }} />
-                          </div>
+                          {/* Template thumbnail preview */}
+                          {template.thumbnail && (
+                            <img
+                              src={template.thumbnail}
+                              alt={`${template.name} template preview`}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
                           {isActive && (
                             <div className="absolute top-1 right-1 w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center">
                               <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -281,7 +282,7 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Base Font Size: {appearance.fontSize}pt</Label>
                   <Slider
                     value={fontSizeValue}
-                    onValueChange={([v]) => onAppearanceChange({ fontSize: v })}
+                    onValueChange={(v) => onAppearanceChange({ fontSize: Array.isArray(v) ? v[0] : v })}
                     min={9}
                     max={14}
                     step={1}
@@ -294,7 +295,7 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Line Height: {appearance.lineHeight}</Label>
                   <Slider
                     value={lineHeightValue}
-                    onValueChange={([v]) => onAppearanceChange({ lineHeight: v })}
+                    onValueChange={(v) => onAppearanceChange({ lineHeight: Array.isArray(v) ? v[0] : v })}
                     min={1.4}
                     max={1.8}
                     step={0.1}
@@ -338,7 +339,7 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Gap Between Sections: {pxToRem(appearance.sectionSpacing)}</Label>
                   <Slider
                     value={sectionSpacingValue}
-                    onValueChange={([v]) => onAppearanceChange({ sectionSpacing: sectionSpacings[v] })}
+                    onValueChange={(v) => onAppearanceChange({ sectionSpacing: sectionSpacings[Array.isArray(v) ? v[0] : v] })}
                     min={0}
                     max={sectionSpacings.length - 1}
                     step={1}
@@ -359,7 +360,7 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Gap Between Entries: {pxToRem(appearance.entrySpacing)}</Label>
                   <Slider
                     value={entrySpacingValue}
-                    onValueChange={([v]) => onAppearanceChange({ entrySpacing: entrySpacings[v] })}
+                    onValueChange={(v) => onAppearanceChange({ entrySpacing: entrySpacings[Array.isArray(v) ? v[0] : v] })}
                     min={0}
                     max={entrySpacings.length - 1}
                     step={1}
@@ -382,7 +383,10 @@ export function AppearancePanel({
                   </Label>
                   <Slider
                     value={marginsValue}
-                    onValueChange={([v]) => onAppearanceChange({ margins: { top: v, bottom: v, left: v, right: v } })}
+                    onValueChange={(v) => {
+                      const val = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ margins: { top: val, bottom: val, left: val, right: val } });
+                    }}
                     min={12}
                     max={36}
                     step={4}

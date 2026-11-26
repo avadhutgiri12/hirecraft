@@ -31,6 +31,23 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils/cn";
 import type { Section, Resume } from "@/lib/store/types";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface SectionNavItemProps {
   section: Section;
@@ -39,10 +56,6 @@ interface SectionNavItemProps {
   onClick: () => void;
   onToggleVisibility: (visible: boolean) => void;
   onRemove: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
   hasContent: boolean;
 }
 
@@ -80,21 +93,38 @@ function SectionNavItem({
   onClick,
   onToggleVisibility,
   onRemove,
-  onMoveUp,
-  onMoveDown,
-  canMoveUp,
-  canMoveDown,
   hasContent,
 }: SectionNavItemProps) {
   const Icon = sectionIcons[section.type] || Settings;
   const [isExpanded, setIsExpanded] = useState(false);
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: section.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
   return (
-    <div className={cn("border rounded-lg overflow-hidden transition-all", isActive && "border-blue-300 bg-blue-50")}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn("border rounded-lg overflow-hidden transition-all", isActive && "border-blue-300 bg-blue-50", isDragging && "shadow-lg")}
+    >
       <Button
         variant={isActive ? "default" : "ghost"}
         className={cn("w-full justify-between gap-2 p-3 text-left", !isActive && "hover:bg-neutral-50")}
         onClick={onClick}
+        {...attributes}
+        {...listeners}
       >
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <span className="text-xs font-mono text-neutral-400 w-5 text-right">{index + 1}.</span>
@@ -130,24 +160,6 @@ function SectionNavItem({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{section.visible ? "Hide section" : "Show section"}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveUp} disabled={!canMoveUp}>
-                  <ChevronUp className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Move up</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMoveDown} disabled={!canMoveDown}>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Move down</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -192,21 +204,29 @@ export function BuilderSidebar({
 }: BuilderSidebarProps) {
   const allSections = resume.sections.sort((a, b) => a.order - b.order);
 
-  const handleDragEnd = (result: { active: { id: string }; over: { id: string } | null }) => {
-    if (!result.over) return;
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+
     const sectionIds = allSections.map((s) => s.id);
-    const activeIndex = sectionIds.indexOf(result.active.id);
-    const overIndex = sectionIds.indexOf(result.over.id);
+    const activeIndex = sectionIds.indexOf(active.id as string);
+    const overIndex = sectionIds.indexOf(over.id as string);
     if (activeIndex === -1 || overIndex === -1 || activeIndex === overIndex) return;
 
-    const newIds = [...sectionIds];
-    const [removed] = newIds.splice(activeIndex, 1);
-    newIds.splice(overIndex, 0, removed);
+    const newIds = arrayMove(sectionIds, activeIndex, overIndex);
     onReorder(newIds);
   };
-
-  // We'll use a simpler approach without dnd-kit for now
-  // dnd-kit will be added when we implement the full drag-drop
 
   return (
     <TooltipProvider>
@@ -226,42 +246,34 @@ export function BuilderSidebar({
 
           <Separator />
 
-          {/* Sections List */}
-          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-            {allSections.map((section, index) => (
-              <SectionNavItem
-                key={section.id}
-                section={section}
-                index={index}
-                isActive={activeTab === "edit"} // Could track active section
-                onClick={() => onSectionClick(section.id)}
-                onToggleVisibility={(visible) => onToggleVisibility(section.id, visible)}
-                onRemove={() => onRemove(section.id)}
-                onMoveUp={() => {
-                  if (index > 0) {
-                    const newIds = allSections.map((s) => s.id);
-                    [newIds[index], newIds[index - 1]] = [newIds[index - 1], newIds[index]];
-                    onReorder(newIds);
-                  }
-                }}
-                onMoveDown={() => {
-                  if (index < allSections.length - 1) {
-                    const newIds = allSections.map((s) => s.id);
-                    [newIds[index], newIds[index + 1]] = [newIds[index + 1], newIds[index]];
-                    onReorder(newIds);
-                  }
-                }}
-                canMoveUp={index > 0}
-                canMoveDown={index < allSections.length - 1}
-                hasContent={(() => {
-                  if (section.type === "personal") return !!(section.fullName || section.headline || section.email);
-                  if (section.type === "summary") return !!section.content?.trim();
-                  if (section.type === "skills") return !!section.groups?.some((g) => g.skills?.length > 0);
-                  return !!section.entries?.length;
-                })()}
-              />
-            ))}
-          </div>
+          {/* Sections List with Drag and Drop */}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext items={allSections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                {allSections.map((section, index) => (
+                  <SectionNavItem
+                    key={section.id}
+                    section={section}
+                    index={index}
+                    isActive={activeTab === "edit"}
+                    onClick={() => onSectionClick(section.id)}
+                    onToggleVisibility={(visible) => onToggleVisibility(section.id, visible)}
+                    onRemove={() => onRemove(section.id)}
+                    hasContent={(() => {
+                      if (section.type === "personal") return !!(section.fullName || section.headline || section.email);
+                      if (section.type === "summary") return !!section.content?.trim();
+                      if (section.type === "skills") return !!section.groups?.some((g) => g.skills?.length > 0);
+                      return !!section.entries?.length;
+                    })()}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
 
           <Separator />
 

@@ -58,6 +58,12 @@ app/
 
 components/
 ├── ui/                        # shadcn/ui components (18 installed)
+├── builder/                   # Builder feature components
+│   ├── BuilderSidebar.tsx
+│   ├── BuilderPreview.tsx
+│   ├── BuilderWizard.tsx
+│   ├── AppearancePanel.tsx
+│   └── SectionEditor.tsx
 └── (to be organized by feature)
 
 lib/
@@ -68,6 +74,17 @@ lib/
 ├── templates/
 │   ├── definitions.ts         # 6 template configs (single source of truth)
 │   └── tokens.ts              # Design tokens (colors, spacing, fonts, A4 dims)
+├── export/
+│   ├── pdf.ts                 # PDF generation & download (entry point)
+│   ├── docx.ts                # DOCX generation & download (entry point)
+│   └── pdf-templates/         # 6 template-specific PDF components
+│       ├── base.ts            # Shared styles, type guards, utilities
+│       ├── ClassicPdfTemplate.tsx
+│       ├── MinimalPdfTemplate.tsx
+│       ├── ModernPdfTemplate.tsx
+│       ├── SidebarPdfTemplate.tsx
+│       ├── BoldHeaderPdfTemplate.tsx
+│       └── CreativeCleanPdfTemplate.tsx
 ├── utils/
 │   ├── storage.ts             # localStorage quota guards
 │   ├── cn.ts                  # clsx + tailwind-merge helper
@@ -158,10 +175,26 @@ Single source of truth in `lib/templates/definitions.ts`:
 - Added Alert component, Settings link in dashboard header
 - Build + lint passing
 
+**Phase 3 Complete** ✅
+- Builder wizard with step-by-step section editing
+- Live preview with template switching
+- Classic template (ATS-friendly single column)
+- Drag-and-drop section reordering (dnd-kit)
+- SectionEditor for all 11 section types
+
+**Phase 4 Complete** ✅
+- All 6 templates: classic, minimal, modern, sidebar, bold-header, creative-clean
+- Appearance panel with font, spacing, margins, accent color, date format, heading style
+- Template-aware layout system (single vs multi-column)
+
+**Phase 5 Complete** ✅
+- PDF export for all 6 templates using @react-pdf/renderer
+- DOCX export for ATS-friendly templates (classic, minimal, modern) using docx package
+- Export buttons integrated in builder header
+- Selectable text PDF output (no html2canvas)
+- Template-specific PDF components in `lib/export/pdf-templates/`
+
 **Next Phases:**
-- Phase 3: Builder wizard + live preview + Classic template
-- Phase 4: Remaining 5 templates + appearance panel
-- Phase 5: PDF/DOCX export
 - Phase 6: Rule-based ATS scoring + keyword extraction
 - Phase 7: AI provider layer + 4 helpers + Deep Analysis
 - Phase 8: Polish, accessibility, README, deploy
@@ -188,6 +221,25 @@ if ("entries" in section && Array.isArray(section.entries)) {
 }
 ```
 
+### PDF/DOCX Export Patterns
+**PDF Export** (`lib/export/pdf.ts`):
+- Uses `@react-pdf/renderer`'s `pdf()` function for programmatic blob generation
+- Dynamic template loading via `React.createElement` (not variable JSX components)
+- Template components in `lib/export/pdf-templates/` receive `{ resume, appearance }` props
+- `generatePdfBlob(resume)` → `Promise<Blob>`, `downloadPdf(resume, fileName?)`
+
+**DOCX Export** (`lib/export/docx.ts`):
+- Only for ATS-friendly templates (check via `isDocxSupported(templateId)`)
+- Uses `docx` package with `Document`, `Packer`, `Paragraph`, `TextRun`
+- Type-safe entry property access using `in` operator checks
+- `generateDocx(resume)` → `Promise<Blob>`, `downloadDocx(resume, fileName?)`
+
+**@react-pdf/renderer Style System**:
+- Use `StyleSheet.create()` for all styles
+- Flexbox-only layout (no CSS Grid)
+- Cast literal values with `as const` for `flexDirection`, `alignItems`, `textTransform`, `textDecoration`
+- Use `pt` units for font sizes in styles (e.g., `${fontSize}pt`)
+
 ### Navigation in Client Components
 Use `useRouter` from `next/navigation` instead of `window.location.href`:
 ```typescript
@@ -211,9 +263,14 @@ if (!result.success) { /* show quota banner */ }
 | `lib/store/aiSettingsStore.ts` | AI provider keys, active provider |
 | `lib/templates/definitions.ts` | Template configs (single source of truth) |
 | `lib/templates/tokens.ts` | Design tokens, A4 dimensions |
+| `lib/export/pdf.ts` | PDF generation entry point, download helpers |
+| `lib/export/docx.ts` | DOCX generation entry point, download helpers |
+| `lib/export/pdf-templates/base.ts` | Shared PDF styles, type guards, utilities |
+| `lib/export/pdf-templates/*.tsx` | 6 template-specific PDF components |
 | `lib/constants/sampleData.ts` | Fresher sample data factory |
 | `app/(dashboard)/layout.tsx` | Dashboard top nav, mobile menu |
 | `app/(dashboard)/dashboard/page.tsx` | Resume grid, empty state, actions |
+| `app/(dashboard)/builder/[id]/page.tsx` | Builder wizard with export buttons |
 | `app/page.tsx` | Landing page with all marketing content |
 
 ## Vercel Deployment
