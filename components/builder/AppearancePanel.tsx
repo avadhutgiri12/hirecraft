@@ -281,7 +281,10 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Base Font Size: {appearance.fontSize}pt</Label>
                   <Slider
                     value={fontSizeValue}
-                    onValueChange={([v]) => onAppearanceChange({ fontSize: v })}
+                    onValueChange={(v) => {
+                      const value = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ fontSize: value });
+                    }}
                     min={9}
                     max={14}
                     step={1}
@@ -294,7 +297,10 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Line Height: {appearance.lineHeight}</Label>
                   <Slider
                     value={lineHeightValue}
-                    onValueChange={([v]) => onAppearanceChange({ lineHeight: v })}
+                    onValueChange={(v) => {
+                      const value = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ lineHeight: value });
+                    }}
                     min={1.4}
                     max={1.8}
                     step={0.1}
@@ -338,7 +344,10 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Gap Between Sections: {pxToRem(appearance.sectionSpacing)}</Label>
                   <Slider
                     value={sectionSpacingValue}
-                    onValueChange={([v]) => onAppearanceChange({ sectionSpacing: sectionSpacings[v] })}
+                    onValueChange={(v) => {
+                      const value = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ sectionSpacing: sectionSpacings[value] });
+                    }}
                     min={0}
                     max={sectionSpacings.length - 1}
                     step={1}
@@ -359,7 +368,10 @@ export function AppearancePanel({
                   <Label className="block text-sm font-medium mb-2">Gap Between Entries: {pxToRem(appearance.entrySpacing)}</Label>
                   <Slider
                     value={entrySpacingValue}
-                    onValueChange={([v]) => onAppearanceChange({ entrySpacing: entrySpacings[v] })}
+                    onValueChange={(v) => {
+                      const value = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ entrySpacing: entrySpacings[value] });
+                    }}
                     min={0}
                     max={entrySpacings.length - 1}
                     step={1}
@@ -382,7 +394,10 @@ export function AppearancePanel({
                   </Label>
                   <Slider
                     value={marginsValue}
-                    onValueChange={([v]) => onAppearanceChange({ margins: { top: v, bottom: v, left: v, right: v } })}
+                    onValueChange={(v) => {
+                      const value = Array.isArray(v) ? v[0] : v;
+                      onAppearanceChange({ margins: { top: value, bottom: value, left: value, right: value } });
+                    }}
                     min={12}
                     max={36}
                     step={4}

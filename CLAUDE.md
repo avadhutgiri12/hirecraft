@@ -31,7 +31,8 @@ npm run lint         # ESLint (uses next config)
 
 ### Tech Stack
 - **Next.js 16** (App Router, TypeScript strict)
-- **Tailwind CSS v4** + **shadcn/ui** (Radix UI primitives)
+- **React 19** (with concurrent features)
+- **Tailwind CSS v4** + **shadcn/ui** (using @base-ui/react primitives)
 - **Zustand** with `persist` middleware for localStorage state
 - **react-hook-form + zod** for forms
 - **dnd-kit** for drag-and-drop reordering
@@ -54,11 +55,17 @@ app/
     │   └── page.tsx           # AI settings page
     └── builder/
         └── [id]/
-            └── page.tsx       # Builder wizard
+            └── page.tsx       # Builder wizard (dynamic route)
 
 components/
-├── ui/                        # shadcn/ui components (18 installed)
-└── (to be organized by feature)
+├── ui/                        # shadcn/ui components (20 installed)
+├── builder/                   # Builder components (Sidebar, Wizard, Preview, SectionEditor, AppearancePanel)
+├── templates/                 # 6 template components (Classic, Minimal, Modern, Sidebar, BoldHeader, CreativeClean)
+├── ai/                        # AI components (empty, for Phase 7)
+├── ats/                       # ATS components (empty, for Phase 6)
+├── dashboard/                 # Dashboard components (empty, for Phase 2)
+├── export/                    # Export components (empty, for Phase 5)
+└── common/                    # Common components (empty, for shared UI)
 
 lib/
 ├── store/
@@ -72,11 +79,14 @@ lib/
 │   ├── storage.ts             # localStorage quota guards
 │   ├── cn.ts                  # clsx + tailwind-merge helper
 │   └── dates.ts               # Date formatting (MMM YYYY, etc.)
-└── constants/
-    └── sampleData.ts          # Indian fresher sample resume
+├── constants/
+│   ├── sampleData.ts          # Indian fresher sample resume
+│   └── fonts.ts               # ATS-safe font list
+├── export/                    # Export utilities (empty, for Phase 5)
+└── templates/                 # Template definitions (duplicate, see above)
 
 hooks/
-└── (to be created)
+└── (empty, for future custom hooks)
 ```
 
 ### Data Model (Key Types)
@@ -136,6 +146,14 @@ Single source of truth in `lib/templates/definitions.ts`:
 - `getEffectiveAppearance()` — merges user settings with template defaults
 - DOCX export only for ATS-Friendly templates
 
+All 6 templates are implemented in `components/templates/`:
+- `ClassicTemplate.tsx` — traditional serif-leaning, ruled headings
+- `MinimalTemplate.tsx` — lots of whitespace, plain type
+- `ModernTemplate.tsx` — single column, tasteful accent color
+- `SidebarTemplate.tsx` — two-column with colored sidebar
+- `BoldHeaderTemplate.tsx` — large colored header band
+- `CreativeCleanTemplate.tsx` — clean layout with accent shapes
+
 ### LocalStorage
 
 - **`hirecraft:v1`** — resumes (array of Resume objects)
@@ -158,10 +176,19 @@ Single source of truth in `lib/templates/definitions.ts`:
 - Added Alert component, Settings link in dashboard header
 - Build + lint passing
 
+**Phase 3 In Progress** 🔄
+- Builder wizard with live preview and section editing
+- 6 templates implemented
+- Appearance panel with template picker, colors, typography, spacing
+- Section editor with all 11 section types
+- Drag-and-drop reordering (dnd-kit)
+- Autosave with debounced persistence
+- One-page indicator placeholder
+- Build passing, lint has pre-existing issues
+
 **Next Phases:**
-- Phase 3: Builder wizard + live preview + Classic template
-- Phase 4: Remaining 5 templates + appearance panel
-- Phase 5: PDF/DOCX export
+- Phase 4: Template picker thumbnails, complete appearance panel polish
+- Phase 5: PDF/DOCX export (@react-pdf/renderer, docx package)
 - Phase 6: Rule-based ATS scoring + keyword extraction
 - Phase 7: AI provider layer + 4 helpers + Deep Analysis
 - Phase 8: Polish, accessibility, README, deploy
@@ -202,6 +229,9 @@ const result = safeSetItem(key, value);
 if (!result.success) { /* show quota banner */ }
 ```
 
+### Dynamic Routes in Next.js 16
+For dynamic routes using `useParams()`, add `export const dynamic = 'force-dynamic'` to the page component to prevent static prerendering issues.
+
 ## Important Files to Know
 
 | File | Purpose |
@@ -212,9 +242,13 @@ if (!result.success) { /* show quota banner */ }
 | `lib/templates/definitions.ts` | Template configs (single source of truth) |
 | `lib/templates/tokens.ts` | Design tokens, A4 dimensions |
 | `lib/constants/sampleData.ts` | Fresher sample data factory |
+| `lib/constants/fonts.ts` | ATS-safe font list |
 | `app/(dashboard)/layout.tsx` | Dashboard top nav, mobile menu |
 | `app/(dashboard)/dashboard/page.tsx` | Resume grid, empty state, actions |
+| `app/(dashboard)/builder/[id]/page.tsx` | Builder wizard (dynamic route) |
 | `app/page.tsx` | Landing page with all marketing content |
+| `components/builder/SectionEditor.tsx` | Section form editor (largest component) |
+| `components/builder/AppearancePanel.tsx` | Appearance customization panel |
 
 ## Vercel Deployment
 
@@ -231,3 +265,4 @@ No environment variables required. Deploy directly:
 - **Font embedding** — use ATS-safe fonts from `ATS_SAFE_FONTS` constant
 - **Accessibility** — semantic HTML, labels, focus states, keyboard drag-drop
 - **Performance** — lazy-load heavy libs, landing page Lighthouse 90+
+- **Dynamic route handling** — use `export const dynamic = 'force-dynamic'` for pages with `useParams()`
