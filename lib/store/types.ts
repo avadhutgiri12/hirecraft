@@ -13,7 +13,7 @@ export interface TemplateConfig {
   name: string;
   category: TemplateCategory;
   description: string;
-  thumbnail: string; // Base64 or data URL for preview
+  thumbnail: string;
 }
 
 export type SectionType =
@@ -62,6 +62,7 @@ export interface EducationEntry {
   field: string;
   startDate: string;
   endDate: string;
+  isPresent?: boolean;
   cgpa?: string;
   percentage?: string;
   useCgpa: boolean;
@@ -167,29 +168,51 @@ export interface ExtracurricularsSection extends BaseSection {
   entries: ExtracurricularEntry[];
 }
 
-export interface CustomSection extends BaseSection {
-  type: "custom";
-  entries: Array<{ id: string; content: string }>;
+export interface CustomEntry {
+  id: string;
+  title: string;
+  description: string;
+  startDate?: string;
+  endDate?: string;
+  content?: string;
 }
 
-export type Section =
-  | PersonalSection
-  | SummarySection
+export interface CustomSection extends BaseSection {
+  type: "custom";
+  entries: CustomEntry[];
+}
+
+export type ResumeEntry =
+  | EducationEntry
+  | ExperienceEntry
+  | ProjectEntry
+  | CertificationEntry
+  | AchievementEntry
+  | LanguageEntry
+  | ExtracurricularEntry
+  | CustomEntry;
+
+export type EntryBasedSection =
   | EducationSection
   | ExperienceSection
   | ProjectsSection
-  | SkillsSection
   | CertificationsSection
   | AchievementsSection
   | LanguagesSection
   | ExtracurricularsSection
   | CustomSection;
 
+export type Section =
+  | PersonalSection
+  | SummarySection
+  | SkillsSection
+  | EntryBasedSection;
+
 export interface AppearanceSettings {
   templateId: TemplateId;
   accentColor: string;
   fontFamily: string;
-  fontSize: number; // base font size in px
+  fontSize: number; // base font size in pt
   lineHeight: number;
   sectionSpacing: number; // spacing between sections in px
   entrySpacing: number; // spacing between entries in px
@@ -216,8 +239,16 @@ export interface Resume {
   updatedAt: string;
 }
 
+export type AIProviderId =
+  | "gemini"
+  | "openai"
+  | "anthropic"
+  | "groq"
+  | "openrouter"
+  | "custom";
+
 export interface AIProviderSettings {
-  id: string;
+  id: AIProviderId | string;
   name: string;
   apiKey: string;
   model: string;
@@ -232,7 +263,7 @@ export interface AISettings {
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   templateId: "classic",
-  accentColor: "#2563eb",
+  accentColor: "#1e40af",
   fontFamily: "Inter",
   fontSize: 11,
   lineHeight: 1.5,
@@ -243,52 +274,33 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   accentElements: ["headings", "borders"],
 };
 
-export const ATS_SAFE_FONTS = [
-  "Inter",
-  "Roboto",
-  "Lato",
-  "Open Sans",
-  "Source Sans Pro",
-  "Times New Roman",
-  "Georgia",
-  "Arial",
-  "Helvetica",
-] as const;
-
-export type ATSSafeFont = (typeof ATS_SAFE_FONTS)[number];
+export { ATS_SAFE_FONTS, type ATSFont as ATSSafeFont } from "../constants/fonts";
 
 export const ACCENT_COLOR_PRESETS = [
-  "#2563eb", // Blue
-  "#16a34a", // Green
-  "#ea580c", // Orange
-  "#9333ea", // Purple
-  "#dc2626", // Red
-  "#0891b2", // Cyan
-  "#7c3aed", // Violet
-  "#db2777", // Pink
+  "#1e40af", // Blue
+  "#065f46", // Emerald
+  "#5b21b6", // Violet
+  "#9f1239", // Rose
+  "#92400e", // Amber
+  "#334155", // Slate
 ] as const;
 
 // Template layout configuration - single source of truth for both HTML preview and PDF
 export interface TemplateLayoutConfig {
-  // Layout
   columns: "single" | "two-column";
-  sidebarWidth?: string; // e.g., "40%" for two-column
+  sidebarWidth?: string;
   headerStyle: "default" | "ruled" | "band" | "accent-shapes";
 
-  // Typography
   headingStyle: "uppercase" | "capitalize" | "normal";
   headingDecoration: "none" | "underline" | "left-border" | "accent-line";
 
-  // Spacing
   sectionGap: string;
   entryGap: string;
 
-  // Visual
   useAccentColor: boolean;
   accentElements: ("headings" | "borders" | "bullets" | "sidebar" | "header-band" | "shapes")[];
 
-  // Page breaks
-  avoidBreakBefore: string[]; // Section types to avoid page break before
-  avoidBreakAfter: string[];  // Section types to avoid page break after
-  avoidBreakInside: string[]; // Section types to avoid breaking inside
+  avoidBreakBefore: string[];
+  avoidBreakAfter: string[];
+  avoidBreakInside: string[];
 }

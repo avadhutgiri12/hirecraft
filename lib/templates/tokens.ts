@@ -112,22 +112,32 @@ export const DESIGN_TOKENS = {
     normal: "200ms ease",
     slow: "300ms ease",
   },
-  // A4 dimensions in mm
   a4: {
     width: 210,
     height: 297,
-    // Printable area with margins
-    printableWidth: 170, // with 20mm margins each side
-    printableHeight: 257, // with 20mm margins top/bottom
+    printableWidth: 170,
+    printableHeight: 257,
   },
 } as const;
 
 export type DesignTokens = typeof DESIGN_TOKENS;
 
-// Helper to get accent color variations
+function normalizeHex(hexColor: string): string {
+  const cleaned = (hexColor || "").trim().replace("#", "");
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) return `#${cleaned.toLowerCase()}`;
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    const expanded = cleaned
+      .split("")
+      .map((c) => c + c)
+      .join("");
+    return `#${expanded.toLowerCase()}`;
+  }
+  return "#1e40af";
+}
+
 export function getAccentColorVariations(hexColor: string) {
-  // Simple lighten/darken for hover/active states
-  const hex = hexColor.replace("#", "");
+  const safeHex = normalizeHex(hexColor);
+  const hex = safeHex.slice(1);
   const r = parseInt(hex.slice(0, 2), 16);
   const g = parseInt(hex.slice(2, 4), 16);
   const b = parseInt(hex.slice(4, 6), 16);
@@ -147,12 +157,13 @@ export function getAccentColorVariations(hexColor: string) {
   };
 
   return {
-    base: hexColor,
-    light: lighten(0.15),
-    lighter: lighten(0.3),
+    base: safeHex,
+    value: safeHex,
+    light: lighten(0.86),
+    lighter: lighten(0.93),
     dark: darken(0.15),
     darker: darken(0.3),
-    bg: lighten(0.9),
+    bg: lighten(0.92),
     text: darken(0.8),
   };
 }

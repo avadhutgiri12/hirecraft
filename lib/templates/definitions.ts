@@ -1,4 +1,4 @@
-import type { TemplateConfig, TemplateId, AppearanceSettings, TemplateLayoutConfig } from "@/lib/store/types";
+import type { TemplateConfig, TemplateId, AppearanceSettings, TemplateLayoutConfig } from "../store/types";
 
 // Helper to create SVG data URLs for template thumbnails
 const createThumbnail = (svg: string) => `data:image/svg+xml;base64,${btoa(svg)}`;

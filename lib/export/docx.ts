@@ -1,72 +1,36 @@
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, TabStopType } from "docx";
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  BorderStyle,
+} from "docx";
 import { saveAs } from "file-saver";
-import type { Resume, AppearanceSettings, TemplateLayoutConfig, Section } from "@/lib/store/types";
+import type { Resume, AppearanceSettings, TemplateLayoutConfig, TemplateId } from "@/lib/store/types";
 import { getEffectiveAppearance, ATS_FRIENDLY_TEMPLATES } from "@/lib/templates/definitions";
-import { format } from "date-fns";
+import {
+  getAccentPalette,
+  getContactItems,
+  getEducationGradeText,
+  getEntryDateText,
+  getEntryPrimaryTitle,
+  getEntrySubtitle,
+  hasEntries,
+  isPersonalSection,
+  isSkillsSection,
+  isSummarySection,
+} from "@/lib/templates/renderHelpers";
+import { getResumeExportFileName } from "./pdf";
 
-// Type guards for section types
-function isPersonalSection(section: Section): section is Section & { type: "personal" } {
-  return section.type === "personal";
-}
-function isSummarySection(section: Section): section is Section & { type: "summary"; content: string } {
-  return section.type === "summary";
-}
-function isSkillsSection(section: Section): section is Section & { type: "skills"; groups: any[] } {
-  return section.type === "skills";
-}
-function hasEntries(section: Section): section is Section & { entries: any[] } {
-  return "entries" in section && Array.isArray(section.entries);
-}
-
-const accentColors = [
-  { name: "Blue", value: "#1e40af", light: "#dbeafe" },
-  { name: "Emerald", value: "#065f46", light: "#d1fae5" },
-  { name: "Violet", value: "#5b21b6", light: "#ede9fe" },
-  { name: "Rose", value: "#9f1239", light: "#fce7f3" },
-  { name: "Amber", value: "#92400e", light: "#fef3c7" },
-  { name: "Slate", value: "#334155", light: "#e2e8f0" },
-];
-
-function getAccentColor(value: string) {
-  return accentColors.find((c) => c.value === value) || accentColors[0];
-}
-
-function formatDate(dateStr: string, dateFormat: string) {
-  if (!dateStr) return "";
-  try {
-    const date = new Date(dateStr);
-    const month = date.toLocaleString("en-US", { month: "short" });
-    const monthLong = date.toLocaleString("en-US", { month: "long" });
-    const year = date.getFullYear();
-    const monthNum = String(date.getMonth() + 1).padStart(2, "0");
-
-    switch (dateFormat) {
-      case "MMM YYYY":
-        return `${month} ${year}`;
-      case "MMMM YYYY":
-        return `${monthLong} ${year}`;
-      case "MM/YYYY":
-        return `${monthNum}/${year}`;
-      case "YYYY-MM":
-        return `${year}-${monthNum}`;
-      default:
-        return `${month} ${year}`;
-    }
-  } catch {
-    return dateStr;
-  }
-}
-
-function hexToRgb(hex: string) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result ? `${parseInt(result[1], 16)},${parseInt(result[2], 16)},${parseInt(result[3], 16)}` : "30,64,175";
-}
-
-function createDocxStyles(appearance: AppearanceSettings & { layout: TemplateLayoutConfig }) {
-  const { accentColor, fontFamily, fontSize, lineHeight, sectionSpacing, margins, dateFormat } = appearance;
-  const accent = getAccentColor(accentColor);
+function createDocxStyles(
+  appearance: AppearanceSettings & { layout: TemplateLayoutConfig }
+) {
+  const { accentColor, fontFamily, fontSize, margins } = appearance;
+  const accent = getAccentPalette(accentColor);
+  const accentHex = accent.value.replace("#", "");
   const layout = appearance.layout;
-  const accentRgb = hexToRgb(accent.value);
 
   // Convert margins from mm to twips (1 mm = 56.7 twips)
   const marginTwips = {
@@ -76,31 +40,28 @@ function createDocxStyles(appearance: AppearanceSettings & { layout: TemplateLay
     left: Math.round(margins.left * 56.7),
   };
 
-  // Base styles
   const baseFont = {
     font: fontFamily,
-    size: fontSize * 2, // docx uses half-points
-    // lineHeight removed - not valid in docx run properties
+    size: fontSize * 2,
   };
 
   return {
-    accent,
-    accentRgb,
+    accentHex,
     baseFont,
     marginTwips,
     layout,
     headingStyle: {
       font: fontFamily,
-      size: (fontSize + 4) * 2,
+      size: (fontSize + 3) * 2,
       bold: true,
-      color: accent.value.replace("#", ""),
+      color: accentHex,
       allCaps: layout.headingStyle === "uppercase",
     },
     entryTitleStyle: {
       font: fontFamily,
       size: (fontSize + 1) * 2,
       bold: true,
-      color: accent.value.replace("#", ""),
+      color: accentHex,
     },
     entrySubtitleStyle: {
       font: fontFamily,
@@ -110,7 +71,7 @@ function createDocxStyles(appearance: AppearanceSettings & { layout: TemplateLay
     },
     entryMetaStyle: {
       font: fontFamily,
-      size: (fontSize - 1) * 2,
+      size: Math.max(8, fontSize - 1) * 2,
       color: "6b7280",
     },
     bulletStyle: {
@@ -126,255 +87,182 @@ function createDocxStyles(appearance: AppearanceSettings & { layout: TemplateLay
     },
     headlineStyle: {
       font: fontFamily,
-      size: (fontSize + 2) * 2,
-      color: accent.value.replace("#", ""),
+      size: (fontSize + 1.5) * 2,
+      color: accentHex,
       bold: false,
     },
   };
 }
 
-function createTextRun(text: string, style: any) {
-  return new TextRun({ text, ...style });
-}
-
 export function generateDocx(resume: Resume): Promise<Blob> {
   const effectiveAppearance = getEffectiveAppearance(resume.appearance, resume.templateId);
   const styles = createDocxStyles(effectiveAppearance);
-  const { accent, accentRgb, baseFont, marginTwips, layout } = styles;
+  const { accentHex, baseFont, marginTwips } = styles;
 
-  const visibleSections = resume.sections
+  const visibleSections = [...resume.sections]
     .filter((s) => s.visible)
     .sort((a, b) => a.order - b.order);
 
-  const children: any[] = [];
+  const children: Paragraph[] = [];
 
   // Personal Section
-  const personalSection = resume.sections.find((s) => s.type === "personal" && s.visible);
-  if (personalSection && isPersonalSection(personalSection)) {
-    // Name
+  const personalSection = visibleSections.find(isPersonalSection);
+  if (personalSection) {
     children.push(
       new Paragraph({
-        children: [createTextRun(personalSection.fullName || "Your Name", styles.nameStyle)],
-        spacing: { before: 0, after: 60 },
+        children: [new TextRun({ text: personalSection.fullName || "Your Name", ...styles.nameStyle })],
+        spacing: { before: 0, after: 40 },
         alignment: AlignmentType.LEFT,
       })
     );
 
-    // Headline
     if (personalSection.headline) {
       children.push(
         new Paragraph({
-          children: [createTextRun(personalSection.headline, styles.headlineStyle)],
-          spacing: { before: 0, after: 120 },
+          children: [new TextRun({ text: personalSection.headline, ...styles.headlineStyle })],
+          spacing: { before: 0, after: 80 },
           alignment: AlignmentType.LEFT,
         })
       );
     }
 
-    // Contact info
-    const contactRuns: TextRun[] = [];
-    const contactItems = [
-      personalSection.email,
-      personalSection.phone,
-      personalSection.location,
-      personalSection.linkedin,
-      personalSection.github,
-      personalSection.portfolio,
-    ].filter(Boolean);
+    const contactItems = getContactItems(personalSection);
+    if (contactItems.length > 0) {
+      const contactRuns: TextRun[] = [];
+      contactItems.forEach((item, index) => {
+        contactRuns.push(new TextRun({ text: item, ...baseFont, color: "374151" }));
+        if (index < contactItems.length - 1) {
+          contactRuns.push(new TextRun({ text: "  |  ", ...baseFont, color: "9ca3af" }));
+        }
+      });
 
-    contactItems.forEach((item, index) => {
-      contactRuns.push(createTextRun(item, { ...baseFont, color: "374151" }));
-      if (index < contactItems.length - 1) {
-        contactRuns.push(createTextRun("  |  ", { ...baseFont, color: "9ca3af" }));
-      }
-    });
+      children.push(
+        new Paragraph({
+          children: contactRuns,
+          spacing: { before: 0, after: 100 },
+          alignment: AlignmentType.LEFT,
+        })
+      );
+    }
 
-    children.push(
-      new Paragraph({
-        children: contactRuns,
-        spacing: { before: 0, after: 120 },
-        alignment: AlignmentType.LEFT,
-      })
-    );
-
-    // Divider
     children.push(
       new Paragraph({
         text: "",
-        thematicBreak: true,
-        spacing: { before: 60, after: 120 },
+        spacing: { before: 40, after: 120 },
         border: {
           bottom: {
-            color: accent.value.replace("#", ""),
+            color: accentHex,
             space: 1,
             style: BorderStyle.SINGLE,
-            size: 12,
+            size: 10,
           },
         },
       })
     );
   }
 
-  // Other Sections
+  // Body Sections
   visibleSections.forEach((section) => {
     if (section.type === "personal") return;
 
-    // Section heading
     children.push(
       new Paragraph({
-        text: section.title,
+        children: [new TextRun({ text: section.title, ...styles.headingStyle })],
         heading: HeadingLevel.HEADING_2,
-        style: "heading",
-        spacing: { before: 240, after: 120 },
+        keepNext: true,
+        spacing: { before: 200, after: 80 },
+        border:
+          styles.layout.headingDecoration === "underline"
+            ? {
+                bottom: {
+                  color: accentHex,
+                  space: 2,
+                  style: BorderStyle.SINGLE,
+                  size: 6,
+                },
+              }
+            : undefined,
       })
     );
 
-    if (section.type === "summary") {
-      if (isSummarySection(section) && section.content) {
-        children.push(
-          new Paragraph({
-            text: section.content,
-            style: "normal",
-            spacing: { before: 60, after: 120 },
-            alignment: AlignmentType.JUSTIFIED,
-          })
-        );
-      }
-    } else if (section.type === "skills") {
-      if (isSkillsSection(section) && section.groups) {
-        section.groups.forEach((group) => {
-          // Group name
+    if (isSummarySection(section) && section.content) {
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: section.content, ...baseFont, color: "111827" })],
+          spacing: { before: 40, after: 100 },
+        })
+      );
+    } else if (isSkillsSection(section) && section.groups) {
+      section.groups
+        .filter((g) => g.skills?.length > 0)
+        .forEach((group) => {
           children.push(
             new Paragraph({
-              children: [createTextRun(group.name, { ...baseFont, bold: true, size: baseFont.size, color: "374151" })],
-              spacing: { before: 120, after: 60 },
+              children: [
+                new TextRun({ text: `${group.name}: `, ...baseFont, bold: true, color: "111827" }),
+                new TextRun({ text: group.skills.join(", "), ...baseFont, color: "374151" }),
+              ],
+              spacing: { before: 30, after: 50 },
             })
           );
-
-          // Skills
-          if (group.skills && group.skills.length > 0) {
-            const skillRuns: TextRun[] = [];
-            group.skills.forEach((skill: string, index: number) => {
-              skillRuns.push(
-                createTextRun(skill, {
-                  ...baseFont,
-                  size: Math.round(baseFont.size * 0.9),
-                  color: accent.value.replace("#", ""),
-                  highlight: accent.light.replace("#", ""),
-                })
-              );
-              if (index < group.skills.length - 1) {
-                skillRuns.push(createTextRun("  ", baseFont));
-              }
-            });
-
-            children.push(
-              new Paragraph({
-                children: skillRuns,
-                spacing: { before: 0, after: 120 },
-              })
-            );
-          }
         });
-      }
     } else if (hasEntries(section)) {
       section.entries.forEach((entry, entryIndex) => {
-        // Entry header
+        const title = getEntryPrimaryTitle(entry);
+        const subtitle = getEntrySubtitle(entry);
+        const dateText = getEntryDateText(entry, effectiveAppearance.dateFormat);
+        const gradeText = getEducationGradeText(entry);
+
         const headerRuns: TextRun[] = [];
+        if (title) headerRuns.push(new TextRun({ text: title, ...styles.entryTitleStyle }));
+        if (title && subtitle) headerRuns.push(new TextRun({ text: " — ", ...styles.entrySubtitleStyle }));
+        if (subtitle) headerRuns.push(new TextRun({ text: subtitle, ...styles.entrySubtitleStyle }));
 
-        // Use 'in' checks for entry properties
-        if ("role" in entry && entry.role) headerRuns.push(createTextRun(entry.role, styles.entryTitleStyle));
-        if ("company" in entry && entry.company) headerRuns.push(createTextRun(entry.company, styles.entrySubtitleStyle));
-        if ("institution" in entry && entry.institution) headerRuns.push(createTextRun(entry.institution, styles.entryTitleStyle));
-        if ("degree" in entry && "field" in entry && entry.degree && entry.field) {
-          headerRuns.push(createTextRun(`${entry.degree} in ${entry.field}`, styles.entrySubtitleStyle));
+        if (headerRuns.length > 0) {
+          children.push(
+            new Paragraph({
+              children: headerRuns,
+              keepNext: true,
+              spacing: { before: entryIndex === 0 ? 40 : 120, after: 30 },
+            })
+          );
         }
-        if ("name" in entry && entry.name) headerRuns.push(createTextRun(entry.name, styles.entryTitleStyle));
-        if ("title" in entry && entry.title) headerRuns.push(createTextRun(entry.title, styles.entryTitleStyle));
 
-        // Meta info
         const metaParts: string[] = [];
         if ("location" in entry && entry.location) metaParts.push(entry.location);
-
-        // Build date string with proper checks
-        let dateStr = "";
-        if ("startDate" in entry && entry.startDate) {
-          dateStr = formatDate(entry.startDate, effectiveAppearance.dateFormat);
-        }
-        if ("endDate" in entry && entry.endDate) {
-          dateStr += ` – ${formatDate(entry.endDate, effectiveAppearance.dateFormat)}`;
-        } else if ("isPresent" in entry && entry.isPresent) {
-          dateStr += " – Present";
-        }
-        if (dateStr) metaParts.push(dateStr);
-        if ("cgpa" in entry && entry.cgpa) metaParts.push(`CGPA: ${entry.cgpa}`);
-        if ("percentage" in entry && entry.percentage) metaParts.push(entry.percentage);
-
-        children.push(
-          new Paragraph({
-            children: headerRuns,
-            spacing: { before: entryIndex === 0 ? 60 : 120, after: 60 },
-            tabStops: [
-              { type: TabStopType.RIGHT, position: 9000 },
-            ],
-          })
-        );
+        if (dateText) metaParts.push(dateText);
+        if (gradeText) metaParts.push(gradeText);
+        if ("link" in entry && entry.link) metaParts.push(entry.link);
 
         if (metaParts.length > 0) {
           children.push(
             new Paragraph({
-              children: [createTextRun(metaParts.join("  |  "), styles.entryMetaStyle)],
-              spacing: { before: 0, after: 60 },
-              tabStops: [
-                { type: TabStopType.RIGHT, position: 9000 },
+              children: [new TextRun({ text: metaParts.join("  |  "), ...styles.entryMetaStyle })],
+              keepNext: true,
+              spacing: { before: 0, after: 40 },
+            })
+          );
+        }
+
+        if ("techStack" in entry && entry.techStack?.length > 0) {
+          children.push(
+            new Paragraph({
+              children: [
+                new TextRun({ text: "Tech: ", ...styles.entryMetaStyle, bold: true, color: "374151" }),
+                new TextRun({ text: entry.techStack.join(", "), ...styles.entryMetaStyle, color: "374151" }),
               ],
+              spacing: { before: 0, after: 40 },
             })
           );
         }
 
-        if ("link" in entry && entry.link) {
-          children.push(
-            new Paragraph({
-              children: [createTextRun(entry.link, { ...styles.entryMetaStyle, color: accent.value.replace("#", ""), underline: {} })],
-              spacing: { before: 0, after: 60 },
-            })
-          );
-        }
-
-        if ("techStack" in entry && entry.techStack && entry.techStack.length > 0) {
-          const techRuns: TextRun[] = [];
-          entry.techStack.forEach((tech: string, index: number) => {
-            techRuns.push(
-              createTextRun(tech, {
-                ...baseFont,
-                size: Math.round(baseFont.size * 0.9),
-                color: accent.value.replace("#", ""),
-                highlight: accent.light.replace("#", ""),
-              })
-            );
-            if (index < entry.techStack.length - 1) {
-              techRuns.push(createTextRun("  ", baseFont));
-            }
-          });
-          children.push(
-            new Paragraph({
-              children: techRuns,
-              spacing: { before: 0, after: 60 },
-            })
-          );
-        }
-
-        // Bullets
-        if ("bullets" in entry && entry.bullets && entry.bullets.length > 0) {
-          entry.bullets.forEach((bullet: string) => {
+        if ("bullets" in entry && entry.bullets?.length > 0) {
+          entry.bullets.filter(Boolean).forEach((bullet) => {
             children.push(
               new Paragraph({
-                children: [
-                  createTextRun("• ", { ...styles.bulletStyle, color: accent.value.replace("#", ""), bold: true }),
-                  createTextRun(bullet, styles.bulletStyle),
-                ],
-                spacing: { before: 0, after: 60 },
-                indent: { left: 720 },
+                children: [new TextRun({ text: bullet, ...styles.bulletStyle })],
+                bullet: { level: 0 },
+                spacing: { before: 0, after: 40 },
               })
             );
           });
@@ -383,38 +271,48 @@ export function generateDocx(resume: Resume): Promise<Blob> {
         if ("description" in entry && entry.description) {
           children.push(
             new Paragraph({
-              children: [createTextRun(entry.description, { ...baseFont, size: Math.round(baseFont.size * 0.9), color: "111827" })],
-              spacing: { before: 60, after: 60 },
+              children: [new TextRun({ text: entry.description, ...baseFont, color: "111827" })],
+              spacing: { before: 30, after: 40 },
+            })
+          );
+        } else if ("content" in entry && entry.content) {
+          children.push(
+            new Paragraph({
+              children: [new TextRun({ text: entry.content, ...baseFont, color: "111827" })],
+              spacing: { before: 30, after: 40 },
             })
           );
         }
+
         if ("proficiency" in entry && entry.proficiency) {
           children.push(
             new Paragraph({
-              children: [createTextRun(`Proficiency: ${entry.proficiency}`, { ...baseFont, size: Math.round(baseFont.size * 0.9), color: "111827" })],
-              spacing: { before: 60, after: 60 },
+              children: [new TextRun({ text: `Proficiency: ${entry.proficiency}`, ...styles.entryMetaStyle })],
+              spacing: { before: 20, after: 40 },
             })
           );
         }
+
         if ("coursework" in entry && entry.coursework) {
           children.push(
             new Paragraph({
               children: [
-                createTextRun("Coursework: ", { ...baseFont, size: Math.round(baseFont.size * 0.9), bold: true, color: "111827" }),
-                createTextRun(entry.coursework, { ...baseFont, size: Math.round(baseFont.size * 0.9), color: "111827" }),
+                new TextRun({ text: "Coursework: ", ...baseFont, bold: true, color: "111827" }),
+                new TextRun({ text: entry.coursework, ...baseFont, color: "111827" }),
               ],
-              spacing: { before: 60, after: 60 },
+              spacing: { before: 30, after: 40 },
             })
           );
         }
+
         if ("honors" in entry && entry.honors) {
           children.push(
             new Paragraph({
               children: [
-                createTextRun("Honors: ", { ...baseFont, size: Math.round(baseFont.size * 0.9), bold: true, color: "111827" }),
-                createTextRun(entry.honors, { ...baseFont, size: Math.round(baseFont.size * 0.9), color: "111827" }),
+                new TextRun({ text: "Honors: ", ...baseFont, bold: true, color: "111827" }),
+                new TextRun({ text: entry.honors, ...baseFont, color: "111827" }),
               ],
-              spacing: { before: 60, after: 60 },
+              spacing: { before: 30, after: 40 },
             })
           );
         }
@@ -427,6 +325,10 @@ export function generateDocx(resume: Resume): Promise<Blob> {
       {
         properties: {
           page: {
+            size: {
+              width: 11906, // A4 width in twips (210mm)
+              height: 16838, // A4 height in twips (297mm)
+            },
             margin: marginTwips,
           },
         },
@@ -439,41 +341,20 @@ export function generateDocx(resume: Resume): Promise<Blob> {
           run: {
             font: baseFont.font,
             size: baseFont.size,
-            // lineHeight removed - not valid in docx default run properties
           },
         },
       },
-      paragraphStyles: [
-        {
-          id: "heading",
-          name: "Heading 2",
-          basedOn: "Normal",
-          next: "Normal",
-          quickFormat: true,
-          run: {
-            font: styles.headingStyle.font,
-            size: styles.headingStyle.size,
-            bold: styles.headingStyle.bold,
-            color: styles.headingStyle.color,
-            allCaps: styles.headingStyle.allCaps,
-          },
-          paragraph: {
-            spacing: { after: 120 },
-          },
-        },
-      ],
     },
   });
 
   return Packer.toBlob(doc);
 }
 
-export function downloadDocx(resume: Resume, fileName?: string) {
-  generateDocx(resume).then((blob) => {
-    saveAs(blob, fileName || `${resume.name.replace(/\s+/g, "_")}_resume.docx`);
-  });
+export async function downloadDocx(resume: Resume, fileName?: string): Promise<void> {
+  const blob = await generateDocx(resume);
+  saveAs(blob, fileName || getResumeExportFileName(resume, "docx"));
 }
 
 export function isDocxSupported(templateId: string): boolean {
-  return ATS_FRIENDLY_TEMPLATES.includes(templateId as any);
+  return ATS_FRIENDLY_TEMPLATES.includes(templateId as TemplateId);
 }

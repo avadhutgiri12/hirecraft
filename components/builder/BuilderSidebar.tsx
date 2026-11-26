@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +9,6 @@ import {
   Trash2,
   Plus,
   Settings,
-  Type,
   FileText,
   GraduationCap,
   Briefcase,
@@ -25,8 +23,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils/cn";
@@ -38,7 +34,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  DragEndEvent,
+  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
   arrayMove,
@@ -52,9 +48,12 @@ import { CSS } from "@dnd-kit/utilities";
 interface SectionNavItemProps {
   section: Section;
   index: number;
+  total: number;
   isActive: boolean;
   onClick: () => void;
   onToggleVisibility: (visible: boolean) => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
   onRemove: () => void;
   hasContent: boolean;
 }
@@ -73,30 +72,19 @@ const sectionIcons: Record<string, React.ComponentType<{ className?: string }>> 
   custom: Settings,
 };
 
-const sectionLabels: Record<string, string> = {
-  personal: "Personal Info",
-  summary: "Summary",
-  education: "Education",
-  experience: "Experience",
-  projects: "Projects",
-  skills: "Skills",
-  certifications: "Certifications",
-  achievements: "Achievements",
-  languages: "Languages",
-  extracurriculars: "Extracurriculars",
-};
-
 function SectionNavItem({
   section,
   index,
+  total,
   isActive,
   onClick,
   onToggleVisibility,
+  onMoveUp,
+  onMoveDown,
   onRemove,
   hasContent,
 }: SectionNavItemProps) {
   const Icon = sectionIcons[section.type] || Settings;
-  const [isExpanded, setIsExpanded] = useState(false);
 
   const {
     attributes,
@@ -117,70 +105,139 @@ function SectionNavItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={cn("border rounded-lg overflow-hidden transition-all", isActive && "border-blue-300 bg-blue-50", isDragging && "shadow-lg")}
+      className={cn(
+        "border rounded-lg transition-colors bg-white",
+        isActive ? "border-blue-500 bg-blue-50/70" : "border-neutral-200",
+        isDragging && "shadow-lg z-10"
+      )}
     >
-      <Button
-        variant={isActive ? "default" : "ghost"}
-        className={cn("w-full justify-between gap-2 p-3 text-left", !isActive && "hover:bg-neutral-50")}
-        onClick={onClick}
-        {...attributes}
-        {...listeners}
-      >
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="text-xs font-mono text-neutral-400 w-5 text-right">{index + 1}.</span>
-          <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center flex-shrink-0">
-            <Icon className="h-4 w-4 text-blue-600" />
+      <div className="flex items-center gap-1.5 p-2">
+        <button
+          type="button"
+          className="p-1 text-neutral-400 hover:text-neutral-700 cursor-grab active:cursor-grabbing rounded"
+          aria-label={`Drag to reorder ${section.title}`}
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onClick}
+          className="flex-1 min-w-0 flex items-center gap-2 text-left py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <div className="w-7 h-7 bg-blue-50 rounded-md flex items-center justify-center flex-shrink-0">
+            <Icon className="h-3.5 w-3.5 text-blue-600" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-sm truncate">{sectionLabels[section.type] || section.title}</span>
-              {hasContent && <CheckCircle className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />}
-              {!hasContent && section.visible && <AlertCircle className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />}
+            <div className="flex items-center gap-1">
+              <span className="font-medium text-xs text-neutral-900 truncate">
+                {section.title}
+              </span>
+              {hasContent ? (
+                <CheckCircle className="h-3 w-3 text-green-600 flex-shrink-0" />
+              ) : section.visible ? (
+                <AlertCircle className="h-3 w-3 text-amber-500 flex-shrink-0" />
+              ) : null}
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              {section.visible ? (
-                <Eye className="h-3 w-3 text-green-600" />
-              ) : (
-                <EyeOff className="h-3 w-3 text-neutral-400" />
-              )}
-              <span className="text-xs text-neutral-500">{section.visible ? "Visible" : "Hidden"}</span>
-            </div>
+            <span className="text-[11px] text-neutral-500">
+              {section.visible ? "Visible" : "Hidden"}
+            </span>
           </div>
-          <ChevronDown className={cn("h-4 w-4 text-neutral-400 transition-transform", isExpanded && "rotate-180")} />
-        </div>
-      </Button>
+        </button>
 
-      {isExpanded && (
-        <div className="px-3 pb-3 border-t border-neutral-100 bg-neutral-50/50 animate-in fade-in-0 duration-150">
-          <div className="flex items-center gap-2 pt-2">
+        <div className="flex items-center shrink-0">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-6 w-6"
+                  disabled={index === 0}
+                  onClick={onMoveUp}
+                  aria-label={`Move ${section.title} up`}
+                />
+              }
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>Move up</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-6 w-6"
+                  disabled={index === total - 1}
+                  onClick={onMoveDown}
+                  aria-label={`Move ${section.title} down`}
+                />
+              }
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>Move down</TooltipContent>
+          </Tooltip>
+
+          {section.type !== "personal" && (
             <Tooltip>
-              <TooltipTrigger>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onToggleVisibility(!section.visible)}>
-                  {section.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                </Button>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="h-6 w-6"
+                    onClick={() => onToggleVisibility(!section.visible)}
+                    aria-label={section.visible ? `Hide ${section.title}` : `Show ${section.title}`}
+                  />
+                }
+              >
+                {section.visible ? (
+                  <Eye className="h-3.5 w-3.5 text-neutral-600" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 text-neutral-400" />
+                )}
               </TooltipTrigger>
               <TooltipContent>{section.visible ? "Hide section" : "Show section"}</TooltipContent>
             </Tooltip>
+          )}
 
+          {section.type === "custom" && (
             <Tooltip>
-              <TooltipTrigger>
-                <Button variant="ghost" size="icon" className="h-7 w-7 ml-auto text-red-600 hover:text-red-700" onClick={onRemove}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="h-6 w-6 text-red-600 hover:text-red-700"
+                    onClick={onRemove}
+                    aria-label={`Delete ${section.title}`}
+                  />
+                }
+              >
+                <Trash2 className="h-3.5 w-3.5" />
               </TooltipTrigger>
-              <TooltipContent>Remove section</TooltipContent>
+              <TooltipContent>Delete custom section</TooltipContent>
             </Tooltip>
-          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
 export interface BuilderSidebarProps {
   resume: Resume;
-  visibleSections: Section[];
-  activeTab: string;
+  activeSectionId: string | null;
   onSectionClick: (sectionId: string) => void;
   onReorder: (sectionIds: string[]) => void;
   onToggleVisibility: (sectionId: string, visible: boolean) => void;
@@ -192,8 +249,7 @@ export interface BuilderSidebarProps {
 
 export function BuilderSidebar({
   resume,
-  visibleSections,
-  activeTab,
+  activeSectionId,
   onSectionClick,
   onReorder,
   onToggleVisibility,
@@ -202,13 +258,11 @@ export function BuilderSidebar({
   completionPercentage,
   atsScore,
 }: BuilderSidebarProps) {
-  const allSections = resume.sections.sort((a, b) => a.order - b.order);
+  const allSections = [...resume.sections].sort((a, b) => a.order - b.order);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
+      activationConstraint: { distance: 8 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -224,61 +278,83 @@ export function BuilderSidebar({
     const overIndex = sectionIds.indexOf(over.id as string);
     if (activeIndex === -1 || overIndex === -1 || activeIndex === overIndex) return;
 
-    const newIds = arrayMove(sectionIds, activeIndex, overIndex);
-    onReorder(newIds);
+    onReorder(arrayMove(sectionIds, activeIndex, overIndex));
+  };
+
+  const moveSection = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= allSections.length) return;
+    const sectionIds = allSections.map((s) => s.id);
+    onReorder(arrayMove(sectionIds, index, target));
   };
 
   return (
     <TooltipProvider>
-      <Card className="h-full">
+      <Card className="p-0">
         <CardContent className="p-4 space-y-4">
-          {/* Completion & ATS */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 bg-neutral-50 rounded-lg text-center">
-              <div className="text-2xl font-bold text-neutral-900">{completionPercentage}%</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-2.5 bg-neutral-50 rounded-lg text-center border border-neutral-100">
+              <div className="text-xl font-bold text-neutral-900">{completionPercentage}%</div>
               <div className="text-xs text-neutral-500">Complete</div>
             </div>
-            <div className="p-3 bg-neutral-50 rounded-lg text-center">
-              <div className="text-2xl font-bold text-blue-600">{atsScore > 0 ? atsScore : "-"}</div>
+            <div className="p-2.5 bg-neutral-50 rounded-lg text-center border border-neutral-100">
+              <div className="text-xl font-bold text-blue-600">{atsScore > 0 ? `${atsScore}%` : "—"}</div>
               <div className="text-xs text-neutral-500">ATS Score</div>
             </div>
           </div>
 
           <Separator />
 
-          {/* Sections List with Drag and Drop */}
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
           >
-            <SortableContext items={allSections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                {allSections.map((section, index) => (
-                  <SectionNavItem
-                    key={section.id}
-                    section={section}
-                    index={index}
-                    isActive={activeTab === "edit"}
-                    onClick={() => onSectionClick(section.id)}
-                    onToggleVisibility={(visible) => onToggleVisibility(section.id, visible)}
-                    onRemove={() => onRemove(section.id)}
-                    hasContent={(() => {
-                      if (section.type === "personal") return !!(section.fullName || section.headline || section.email);
-                      if (section.type === "summary") return !!section.content?.trim();
-                      if (section.type === "skills") return !!section.groups?.some((g) => g.skills?.length > 0);
-                      return !!section.entries?.length;
-                    })()}
-                  />
-                ))}
+            <SortableContext
+              items={allSections.map((s) => s.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="space-y-2 max-h-[52vh] overflow-y-auto pr-1">
+                {allSections.map((section, index) => {
+                  const hasContent = (() => {
+                    if (section.type === "personal") {
+                      return !!(section.fullName || section.headline || section.email);
+                    }
+                    if (section.type === "summary") return !!section.content?.trim();
+                    if (section.type === "skills") {
+                      return !!section.groups?.some((g) => g.skills?.length > 0);
+                    }
+                    return (section.entries?.length || 0) > 0;
+                  })();
+
+                  return (
+                    <SectionNavItem
+                      key={section.id}
+                      section={section}
+                      index={index}
+                      total={allSections.length}
+                      isActive={activeSectionId === section.id}
+                      onClick={() => onSectionClick(section.id)}
+                      onToggleVisibility={(visible) => onToggleVisibility(section.id, visible)}
+                      onMoveUp={() => moveSection(index, -1)}
+                      onMoveDown={() => moveSection(index, 1)}
+                      onRemove={() => onRemove(section.id)}
+                      hasContent={hasContent}
+                    />
+                  );
+                })}
               </div>
             </SortableContext>
           </DndContext>
 
           <Separator />
 
-          {/* Add Custom Section */}
-          <Button variant="outline" className="w-full justify-start gap-2" onClick={onAddSection}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start gap-2"
+            onClick={onAddSection}
+          >
             <Plus className="h-4 w-4" />
             Add Custom Section
           </Button>

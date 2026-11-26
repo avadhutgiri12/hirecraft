@@ -3,16 +3,17 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AIProviderSettings, AISettings } from "./types";
+import { testAIProviderConnection } from "../ai/providers";
 
 const STORAGE_KEY = "hirecraft:ai:v1";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 const DEFAULT_PROVIDERS: AIProviderSettings[] = [
   {
     id: "gemini",
     name: "Google Gemini",
     apiKey: "",
-    model: "gemini-1.5-flash",
+    model: "gemini-2.0-flash",
     isActive: false,
   },
   {
@@ -26,7 +27,7 @@ const DEFAULT_PROVIDERS: AIProviderSettings[] = [
     id: "anthropic",
     name: "Anthropic",
     apiKey: "",
-    model: "claude-3-haiku-20240307",
+    model: "claude-3-5-haiku-latest",
     isActive: false,
   },
   {
@@ -54,27 +55,37 @@ const DEFAULT_PROVIDERS: AIProviderSettings[] = [
 ];
 
 const migrate = (persistedState: unknown, version: number): unknown => {
-  if (version === 0) {
-    const state = persistedState as { state?: AISettings };
-    if (state.state?.providers) {
-      // Ensure all default providers exist
-      const existingIds = new Set(state.state.providers.map((p) => p.id));
-      for (const defaultProvider of DEFAULT_PROVIDERS) {
-        if (!existingIds.has(defaultProvider.id)) {
-          state.state.providers.push(defaultProvider);
-        }
-      }
-    }
-    return state;
+  const state = (persistedState || {}) as Partial<AISettings>;
+  const existing = Array.isArray(state.providers) ? state.providers : [];
+  const existingMap = new Map(existing.map((p) => [p.id, p]));
+
+  const mergedProviders = DEFAULT_PROVIDERS.map((def) => {
+    const saved = existingMap.get(def.id);
+    if (!saved) return def;
+    return {
+      ...def,
+      ...saved,
+      model: saved.model || def.model,
+    };
+  });
+
+  if (version < 2) {
+    return {
+      providers: mergedProviders,
+      activeProviderId: state.activeProviderId || null,
+    };
   }
-  return persistedState;
+
+  return {
+    providers: mergedProviders,
+    activeProviderId: state.activeProviderId || null,
+  };
 };
 
 interface AIState {
   providers: AIProviderSettings[];
   activeProviderId: string | null;
 
-  // Actions
   updateProvider: (id: string, updates: Partial<AIProviderSettings>) => void;
   setActiveProvider: (id: string | null) => void;
   removeProviderKey: (id: string) => void;
@@ -90,15 +101,33 @@ export const useAIStore = create<AIState>()(
       activeProviderId: null,
 
       updateProvider: (id: string, updates: Partial<AIProviderSettings>) => {
-        set((state) => ({
-          providers: state.providers.map((p) =>
+        set((state) => {
+          const updatedProviders = state.providers.map((p) =>
             p.id === id ? { ...p, ...updates } : p
-          ),
-        }));
+          );
+          // Auto-select as active provider if user adds a key and none is active
+          const hasKeyAdded = typeof updates.apiKey === "string" && updates.apiKey.trim().length > 0;
+          const nextActiveId =
+            !state.activeProviderId && hasKeyAdded ? id : state.activeProviderId;
+
+          return {
+            providers: updatedProviders.map((p) => ({
+              ...p,
+              isActive: p.id === nextActiveId,
+            })),
+            activeProviderId: nextActiveId,
+          };
+        });
       },
 
       setActiveProvider: (id: string | null) => {
-        set({ activeProviderId: id });
+        set((state) => ({
+          activeProviderId: id,
+          providers: state.providers.map((p) => ({
+            ...p,
+            isActive: p.id === id,
+          })),
+        }));
       },
 
       removeProviderKey: (id: string) => {
@@ -124,20 +153,10 @@ export const useAIStore = create<AIState>()(
 
       testProviderConnection: async (id: string) => {
         const provider = get().providers.find((p) => p.id === id);
-        if (!provider || !provider.apiKey) {
+        if (!provider || !provider.apiKey.trim()) {
           return { success: false, error: "No API key configured" };
         }
-
-        try {
-          // This will be implemented in the AI provider layer
-          // For now, just validate the key format
-          if (provider.apiKey.length < 10) {
-            return { success: false, error: "API key appears too short" };
-          }
-          return { success: true };
-        } catch (error) {
-          return { success: false, error: error instanceof Error ? error.message : "Connection failed" };
-        }
+        return testAIProviderConnection(provider);
       },
     }),
     {
@@ -149,7 +168,6 @@ export const useAIStore = create<AIState>()(
   )
 );
 
-// Selectors
 export const selectProviders = (state: AIState) => state.providers;
 export const selectActiveProvider = (state: AIState) =>
   state.providers.find((p) => p.id === state.activeProviderId) || null;

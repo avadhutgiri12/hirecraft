@@ -1,58 +1,45 @@
 "use client";
 
-import { cn } from "@/lib/utils/cn";
-import type { Resume, AppearanceSettings, TemplateLayoutConfig, Section } from "@/lib/store/types";
-import { format } from "date-fns";
-import { AccentColor } from "@/components/templates/AccentColor";
+import type { Resume, AppearanceSettings, TemplateLayoutConfig } from "@/lib/store/types";
+import {
+  ensureExternalHref,
+  getAccentPalette,
+  getContactItems,
+  getEducationGradeText,
+  getEntryDateText,
+  getEntryPrimaryTitle,
+  getEntrySubtitle,
+  hasEntries,
+  isPersonalSection,
+  isSkillsSection,
+  isSummarySection,
+} from "@/lib/templates/renderHelpers";
 
 interface ClassicTemplateProps {
   resume: Resume;
   appearance: AppearanceSettings & { layout: TemplateLayoutConfig };
 }
 
-const accentColors = [
-  { name: "Blue", value: "#1e40af", light: "#dbeafe" },
-  { name: "Emerald", value: "#065f46", light: "#d1fae5" },
-  { name: "Violet", value: "#5b21b6", light: "#ede9fe" },
-  { name: "Rose", value: "#9f1239", light: "#fce7f3" },
-  { name: "Amber", value: "#92400e", light: "#fef3c7" },
-  { name: "Slate", value: "#334155", light: "#e2e8f0" },
-];
-
-function getAccentColor(value: string) {
-  return accentColors.find((c) => c.value === value) || accentColors[0];
-}
-
-// Type guards for section types
-function isPersonalSection(section: Section): section is Section & { type: "personal" } {
-  return section.type === "personal";
-}
-function isSummarySection(section: Section): section is Section & { type: "summary"; content: string } {
-  return section.type === "summary";
-}
-function isSkillsSection(section: Section): section is Section & { type: "skills"; groups: any[] } {
-  return section.type === "skills";
-}
-function hasEntries(section: Section): section is Section & { entries: any[] } {
-  return "entries" in section && Array.isArray(section.entries);
-}
-
 export function ClassicTemplate({ resume, appearance }: ClassicTemplateProps) {
-  const { accentColor, fontFamily, fontSize, lineHeight, sectionSpacing, margins, dateFormat } = appearance;
-  const accent = getAccentColor(accentColor);
+  const {
+    accentColor,
+    fontFamily,
+    fontSize,
+    lineHeight,
+    sectionSpacing,
+    entrySpacing,
+    margins,
+    dateFormat,
+  } = appearance;
+  const accent = getAccentPalette(accentColor);
   const layout = appearance.layout;
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "";
-    try {
-      return format(new Date(dateStr), dateFormat);
-    } catch {
-      return dateStr;
-    }
-  };
+  const visibleSections = [...(resume.sections || [])]
+    .filter((s) => s.visible)
+    .sort((a, b) => a.order - b.order);
 
-  // Convert margins object to CSS padding string
-  const paddingStyle = `${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px`;
+  const personalSection = visibleSections.find(isPersonalSection);
+  const bodySections = visibleSections.filter((s) => s.type !== "personal");
 
   const sectionStyle = {
     fontFamily,
@@ -61,15 +48,14 @@ export function ClassicTemplate({ resume, appearance }: ClassicTemplateProps) {
     color: "#111827",
   };
 
-  const headingStyle = {
+  const headingStyle: React.CSSProperties = {
     fontFamily,
-    fontSize: `${fontSize + 4}pt`,
+    fontSize: `${fontSize + 3}pt`,
     fontWeight: 700,
     color: accent.value,
     textTransform: layout.headingStyle === "uppercase" ? "uppercase" : "capitalize",
-    borderBottom: layout.headingDecoration === "underline" ? `2px solid ${accent.value}` : "none",
-    borderLeft: layout.headingDecoration === "left-border" ? `4px solid ${accent.value}` : "none",
-    paddingLeft: layout.headingDecoration === "left-border" ? "8px" : "0",
+    borderBottom: `1.5px solid ${accent.value}`,
+    paddingBottom: "2px",
     marginBottom: "0.5rem",
   };
 
@@ -96,177 +82,155 @@ export function ClassicTemplate({ resume, appearance }: ClassicTemplateProps) {
   const bulletStyle = {
     fontFamily,
     fontSize: `${fontSize}pt`,
-    lineHeight: "1.6",
+    lineHeight,
     color: "#1f2937",
   };
 
-  const containerStyle = {
-    padding: paddingStyle,
-    maxWidth: "794px",
-    margin: "0 auto",
-    background: "white",
-    minHeight: "1122px",
-    ...sectionStyle,
-  };
-
   return (
-    <div style={containerStyle}>
-      <AccentColor color={accent.value} lightColor={accent.light} />
-
-      {/* Personal Section */}
-      {resume.sections?.map((section) => {
-        if (!section.visible) return null;
-        if (!isPersonalSection(section)) return null;
-
-        return (
-          <div key={section.id} className="mb-6 pb-4 border-b-2" style={{ borderColor: accent.value }}>
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div>
-                <h1 style={{ ...sectionStyle, fontSize: `${fontSize + 8}pt`, fontWeight: 700, color: "#111827", marginBottom: "0.25rem" }}>
-                  {section.fullName || "Your Name"}
-                </h1>
-                {section.headline && (
-                  <p style={{ ...sectionStyle, fontSize: `${fontSize + 2}pt`, color: accent.value, fontWeight: 500, marginBottom: "0.5rem" }}>
-                    {section.headline}
-                  </p>
-                )}
-              </div>
-              <div className="text-right sm:text-left" style={sectionStyle}>
-                {section.email && <div>{section.email}</div>}
-                {section.phone && <div>{section.phone}</div>}
-                {section.location && <div>{section.location}</div>}
-                {section.linkedin && <div>{section.linkedin}</div>}
-                {section.github && <div>{section.github}</div>}
-                {section.portfolio && <div>{section.portfolio}</div>}
-              </div>
+    <div
+      style={{
+        padding: `${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px`,
+        maxWidth: "794px",
+        margin: "0 auto",
+        background: "white",
+        minHeight: "1122px",
+        ...sectionStyle,
+      }}
+    >
+      {personalSection && (
+        <header className="mb-5 pb-3 border-b-2" style={{ borderColor: accent.value }}>
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div>
+              <h1
+                style={{
+                  ...sectionStyle,
+                  fontSize: `${fontSize + 8}pt`,
+                  fontWeight: 700,
+                  color: "#111827",
+                  marginBottom: "0.2rem",
+                }}
+              >
+                {personalSection.fullName || "Your Name"}
+              </h1>
+              {personalSection.headline && (
+                <p
+                  style={{
+                    ...sectionStyle,
+                    fontSize: `${fontSize + 1.5}pt`,
+                    color: accent.value,
+                    fontWeight: 500,
+                  }}
+                >
+                  {personalSection.headline}
+                </p>
+              )}
+            </div>
+            <div className="sm:text-right text-left space-y-0.5" style={entryMetaStyle}>
+              {getContactItems(personalSection).map((item, idx) => (
+                <div key={idx}>{item}</div>
+              ))}
             </div>
           </div>
-        );
-      })}
+        </header>
+      )}
 
-      {/* Other Sections */}
-      {resume.sections?.map((section) => {
-        if (!section.visible) return null;
-        if (section.type === "personal") return null;
+      {bodySections.map((section) => (
+        <section key={section.id} style={{ marginBottom: `${sectionSpacing}px` }}>
+          <h2 style={headingStyle}>{section.title}</h2>
 
-        return (
-          <div key={section.id} className="mb-6" style={{ marginBottom: `${sectionSpacing}px` }}>
-            {/* Section Heading */}
-            <h2 style={headingStyle}>{section.title}</h2>
+          {isSummarySection(section) && section.content && (
+            <p style={{ ...sectionStyle, whiteSpace: "pre-wrap" }}>{section.content}</p>
+          )}
 
-            {isSummarySection(section) && section.content && (
-              <p style={{ ...sectionStyle, whiteSpace: "pre-wrap", textAlign: "justify" }}>
-                {section.content}
-              </p>
-            )}
-
-            {isSkillsSection(section) && section.groups && (
-              <div className="space-y-3">
-                {section.groups.map((group) => (
-                  <div key={group.id}>
-                    <h3 style={{ ...sectionStyle, fontSize: `${fontSize}pt`, fontWeight: 600, color: "#374151", marginBottom: "0.25rem" }}>
-                      {group.name}
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {group.skills?.map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-2 py-1 rounded text-xs font-medium"
-                          style={{
-                            backgroundColor: accent.light,
-                            color: accent.value,
-                            border: `1px solid ${accent.value}`,
-                          }}
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
+          {isSkillsSection(section) && section.groups && (
+            <div className="space-y-1.5">
+              {section.groups
+                .filter((g) => g.skills?.length > 0)
+                .map((group) => (
+                  <div key={group.id} style={sectionStyle}>
+                    <span style={{ fontWeight: 600, color: "#111827" }}>{group.name}: </span>
+                    <span style={{ color: "#374151" }}>{group.skills.join(", ")}</span>
                   </div>
                 ))}
-              </div>
-            )}
+            </div>
+          )}
 
-            {hasEntries(section) && (
-              <div className="space-y-4" style={{ gap: "1rem" }}>
-                {section.entries.map((entry) => (
-                  <div key={entry.id} className="border-l-2 pl-4" style={{ borderColor: accent.value }}>
-                    {/* Entry Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-1">
+          {hasEntries(section) && (
+            <div style={{ display: "flex", flexDirection: "column", gap: `${entrySpacing}px` }}>
+              {section.entries.map((entry) => {
+                const title = getEntryPrimaryTitle(entry);
+                const subtitle = getEntrySubtitle(entry);
+                const dateText = getEntryDateText(entry, dateFormat);
+                const gradeText = getEducationGradeText(entry);
+
+                return (
+                  <div key={entry.id} className="border-l-2 pl-3" style={{ borderColor: accent.value }}>
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 mb-1">
                       <div>
-                        {entry.role && (
-                          <h3 style={entryTitleStyle}>{entry.role}</h3>
-                        )}
-                        {entry.company && (
-                          <h4 style={entrySubtitleStyle}>{entry.company}</h4>
-                        )}
-                        {entry.institution && (
-                          <h3 style={entryTitleStyle}>{entry.institution}</h3>
-                        )}
-                        {entry.degree && entry.field && (
-                          <h4 style={entrySubtitleStyle}>{entry.degree} in {entry.field}</h4>
-                        )}
-                        {entry.name && (
-                          <h3 style={entryTitleStyle}>{entry.name}</h3>
-                        )}
-                        {entry.title && (
-                          <h3 style={entryTitleStyle}>{entry.title}</h3>
-                        )}
+                        {title && <h3 style={entryTitleStyle}>{title}</h3>}
+                        {subtitle && <h4 style={entrySubtitleStyle}>{subtitle}</h4>}
                       </div>
-                      <div className="text-right sm:text-left" style={entryMetaStyle}>
-                        {entry.location && <div>{entry.location}</div>}
-                        <div>
-                          {formatDate(entry.startDate)}
-                          {entry.endDate && ` – ${formatDate(entry.endDate)}`}
-                          {entry.isPresent && " – Present"}
-                        </div>
-                        {entry.cgpa && <div>CGPA: {entry.cgpa}</div>}
-                        {entry.percentage && <div>{entry.percentage}</div>}
-                        {entry.link && <div><a href={entry.link} style={{ color: accent.value }}>{entry.link}</a></div>}
-                        {entry.techStack && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {entry.techStack.map((tech: string) => (
-                              <span key={tech} className="px-1.5 py-0.5 rounded text-xs" style={{ backgroundColor: accent.light, color: accent.value }}>
-                                {tech}
-                              </span>
-                            ))}
+                      <div className="sm:text-right text-left shrink-0" style={entryMetaStyle}>
+                        {"location" in entry && entry.location && <div>{entry.location}</div>}
+                        {dateText && <div>{dateText}</div>}
+                        {gradeText && <div>{gradeText}</div>}
+                        {"link" in entry && entry.link && (
+                          <div>
+                            <a
+                              href={ensureExternalHref(entry.link)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: accent.value }}
+                            >
+                              {entry.link}
+                            </a>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    {/* Bullets */}
-                    {entry.bullets && entry.bullets.length > 0 && (
-                      <ul className="space-y-1 ml-4 list-disc" style={bulletStyle}>
-                        {entry.bullets.map((bullet: string, i: number) => (
+                    {"techStack" in entry && entry.techStack?.length > 0 && (
+                      <div className="mb-1" style={{ ...entryMetaStyle, color: "#374151" }}>
+                        <strong>Tech:</strong> {entry.techStack.join(", ")}
+                      </div>
+                    )}
+
+                    {"bullets" in entry && entry.bullets?.length > 0 && (
+                      <ul className="space-y-0.5 ml-4 list-disc" style={bulletStyle}>
+                        {entry.bullets.filter(Boolean).map((bullet, i) => (
                           <li key={i}>{bullet}</li>
                         ))}
                       </ul>
                     )}
 
-                    {/* Description for certifications, achievements, languages, extracurriculars */}
-                    {entry.description && (
-                      <p style={{ ...sectionStyle, marginTop: "0.5rem" }}>{entry.description}</p>
+                    {"description" in entry && entry.description && (
+                      <p style={{ ...sectionStyle, marginTop: "0.25rem" }}>{entry.description}</p>
                     )}
-
-                    {entry.proficiency && (
-                      <p style={{ ...sectionStyle, marginTop: "0.5rem" }}>Proficiency: {entry.proficiency}</p>
+                    {"content" in entry && entry.content && !("description" in entry && entry.description) && (
+                      <p style={{ ...sectionStyle, marginTop: "0.25rem" }}>{entry.content}</p>
                     )}
-
-                    {entry.coursework && (
-                      <p style={{ ...sectionStyle, marginTop: "0.5rem" }}><strong>Coursework:</strong> {entry.coursework}</p>
+                    {"proficiency" in entry && entry.proficiency && (
+                      <p style={{ ...entryMetaStyle, marginTop: "0.15rem" }}>
+                        Proficiency: {entry.proficiency}
+                      </p>
                     )}
-
-                    {entry.honors && (
-                      <p style={{ ...sectionStyle, marginTop: "0.5rem" }}><strong>Honors:</strong> {entry.honors}</p>
+                    {"coursework" in entry && entry.coursework && (
+                      <p style={{ ...sectionStyle, marginTop: "0.25rem" }}>
+                        <strong>Coursework:</strong> {entry.coursework}
+                      </p>
+                    )}
+                    {"honors" in entry && entry.honors && (
+                      <p style={{ ...sectionStyle, marginTop: "0.25rem" }}>
+                        <strong>Honors:</strong> {entry.honors}
+                      </p>
                     )}
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   );
 }

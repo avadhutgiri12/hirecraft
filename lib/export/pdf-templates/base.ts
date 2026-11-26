@@ -1,68 +1,47 @@
-import { View, Text, StyleSheet } from "@react-pdf/renderer";
-import type { Resume, AppearanceSettings, TemplateLayoutConfig, Section } from "@/lib/store/types";
+import { StyleSheet } from "@react-pdf/renderer";
+import type { AppearanceSettings, TemplateLayoutConfig } from "@/lib/store/types";
+import { getAccentPalette } from "@/lib/templates/renderHelpers";
 
-// Type guards for section types
-export function isPersonalSection(section: Section): section is Section & { type: "personal" } {
-  return section.type === "personal";
-}
-export function isSummarySection(section: Section): section is Section & { type: "summary"; content: string } {
-  return section.type === "summary";
-}
-export function isSkillsSection(section: Section): section is Section & { type: "skills"; groups: any[] } {
-  return section.type === "skills";
-}
-export function hasEntries(section: Section): section is Section & { entries: any[] } {
-  return "entries" in section && Array.isArray(section.entries);
-}
+export {
+  isPersonalSection,
+  isSummarySection,
+  isSkillsSection,
+  isLanguagesSection,
+  isCertificationsSection,
+  hasEntries,
+  getAccentPalette,
+  getContactItems,
+  getEntryPrimaryTitle,
+  getEntrySubtitle,
+  getEntryDateText,
+  getEducationGradeText,
+} from "@/lib/templates/renderHelpers";
 
-// Accent color presets
-export const accentColors = [
-  { name: "Blue", value: "#1e40af", light: "#dbeafe" },
-  { name: "Emerald", value: "#065f46", light: "#d1fae5" },
-  { name: "Violet", value: "#5b21b6", light: "#ede9fe" },
-  { name: "Rose", value: "#9f1239", light: "#fce7f3" },
-  { name: "Amber", value: "#92400e", light: "#fef3c7" },
-  { name: "Slate", value: "#334155", light: "#e2e8f0" },
-];
+const SERIF_FONTS = new Set(["Georgia", "Times New Roman", "Cambria", "Garamond"]);
 
-export function getAccentColor(value: string) {
-  return accentColors.find((c) => c.value === value) || accentColors[0];
+/**
+ * Maps curated ATS-safe fonts to @react-pdf/renderer built-in standard PDF fonts
+ * so PDF generation never fails offline or on CORS-restricted networks.
+ */
+export function resolvePdfFontFamily(fontFamily: string): "Times-Roman" | "Helvetica" {
+  return SERIF_FONTS.has(fontFamily) ? "Times-Roman" : "Helvetica";
 }
 
-// Format date helper
-export function formatDate(dateStr: string, dateFormat: string) {
-  if (!dateStr) return "";
-  try {
-    const date = new Date(dateStr);
-    const month = date.toLocaleString("en-US", { month: "short" });
-    const monthLong = date.toLocaleString("en-US", { month: "long" });
-    const year = date.getFullYear();
-    const monthNum = String(date.getMonth() + 1).padStart(2, "0");
-
-    switch (dateFormat) {
-      case "MMM YYYY":
-        return `${month} ${year}`;
-      case "MMMM YYYY":
-        return `${monthLong} ${year}`;
-      case "MM/YYYY":
-        return `${monthNum}/${year}`;
-      case "YYYY-MM":
-        return `${year}-${monthNum}`;
-      default:
-        return `${month} ${year}`;
-    }
-  } catch {
-    return dateStr;
-  }
-}
-
-// Create styles from appearance settings
-export function createBaseStyles(appearance: AppearanceSettings & { layout: TemplateLayoutConfig }) {
-  const { accentColor, fontFamily, fontSize, lineHeight, sectionSpacing, margins, dateFormat } = appearance;
-  const accent = getAccentColor(accentColor);
+export function createBaseStyles(
+  appearance: AppearanceSettings & { layout: TemplateLayoutConfig }
+) {
+  const { accentColor, fontFamily, fontSize, lineHeight, sectionSpacing, margins } =
+    appearance;
+  const accent = getAccentPalette(accentColor);
   const layout = appearance.layout;
+  const pdfFont = resolvePdfFontFamily(fontFamily);
 
-  const headingTextTransform = layout.headingStyle === "uppercase" ? "uppercase" : layout.headingStyle === "capitalize" ? "capitalize" : "none";
+  const headingTextTransform =
+    layout.headingStyle === "uppercase"
+      ? ("uppercase" as const)
+      : layout.headingStyle === "capitalize"
+        ? ("capitalize" as const)
+        : ("none" as const);
 
   return StyleSheet.create({
     page: {
@@ -70,7 +49,7 @@ export function createBaseStyles(appearance: AppearanceSettings & { layout: Temp
       paddingRight: margins.right,
       paddingBottom: margins.bottom,
       paddingLeft: margins.left,
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
       lineHeight,
       color: "#111827",
@@ -83,72 +62,75 @@ export function createBaseStyles(appearance: AppearanceSettings & { layout: Temp
       marginBottom: sectionSpacing,
     },
     sectionHeading: {
-      fontFamily,
-      fontSize: `${fontSize + 4}pt`,
+      fontFamily: pdfFont,
+      fontSize: `${fontSize + 3}pt`,
       fontWeight: "bold",
       color: accent.value,
       textTransform: headingTextTransform,
-      borderBottomWidth: layout.headingDecoration === "underline" ? 2 : 0,
-      borderBottomColor: layout.headingDecoration === "underline" ? accent.value : "transparent",
+      borderBottomWidth: layout.headingDecoration === "underline" ? 1.5 : 0,
+      borderBottomColor:
+        layout.headingDecoration === "underline" ? accent.value : "transparent",
       borderLeftWidth: layout.headingDecoration === "left-border" ? 4 : 0,
-      borderLeftColor: layout.headingDecoration === "left-border" ? accent.value : "transparent",
+      borderLeftColor:
+        layout.headingDecoration === "left-border" ? accent.value : "transparent",
       paddingLeft: layout.headingDecoration === "left-border" ? 8 : 0,
+      paddingBottom: layout.headingDecoration === "underline" ? 2 : 0,
       marginBottom: 8,
     },
     entryTitle: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize + 1}pt`,
-      fontWeight: 600,
+      fontWeight: "bold",
       color: accent.value,
     },
     entrySubtitle: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
-      fontWeight: 500,
+      fontWeight: "normal",
       color: "#374151",
     },
     entryMeta: {
-      fontFamily,
-      fontSize: `${fontSize - 1}pt`,
+      fontFamily: pdfFont,
+      fontSize: `${Math.max(8, fontSize - 1)}pt`,
       color: "#6b7280",
     },
     bullet: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
-      lineHeight: 1.6,
+      lineHeight,
       color: "#1f2937",
     },
     personalName: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize + 8}pt`,
       fontWeight: "bold",
       color: "#111827",
-      marginBottom: 4,
+      marginBottom: 3,
     },
     personalHeadline: {
-      fontFamily,
-      fontSize: `${fontSize + 2}pt`,
+      fontFamily: pdfFont,
+      fontSize: `${fontSize + 1.5}pt`,
       color: accent.value,
-      fontWeight: 500,
-      marginBottom: 8,
+      fontWeight: "normal",
+      marginBottom: 6,
     },
     skillGroupName: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
-      fontWeight: 600,
-      color: "#374151",
-      marginBottom: 4,
+      fontWeight: "bold",
+      color: "#111827",
+      marginBottom: 2,
     },
     skillTag: {
-      fontFamily,
-      fontSize: `${fontSize - 1}pt`,
-      fontWeight: 500,
+      fontFamily: pdfFont,
+      fontSize: `${Math.max(8, fontSize - 1)}pt`,
+      fontWeight: "normal",
       color: accent.value,
       backgroundColor: accent.light,
       borderWidth: 1,
       borderColor: accent.value,
-      borderRadius: 4,
-      paddingHorizontal: 8,
+      borderRadius: 3,
+      paddingHorizontal: 6,
       paddingVertical: 2,
       marginRight: 4,
       marginBottom: 4,
@@ -156,58 +138,56 @@ export function createBaseStyles(appearance: AppearanceSettings & { layout: Temp
     skillGroup: {
       flexDirection: "row",
       flexWrap: "wrap",
-      marginBottom: 12,
+      marginBottom: 8,
     },
     entryContainer: {
       borderLeftWidth: 2,
       borderLeftColor: accent.value,
-      paddingLeft: 12,
-      marginBottom: 16,
+      paddingLeft: 10,
+      marginBottom: appearance.entrySpacing || 8,
     },
     entryHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
       marginBottom: 4,
+      gap: 8,
     },
     entryLeft: {
       flex: 1,
     },
     entryRight: {
       textAlign: "right",
-      flex: 1,
+      maxWidth: "40%",
     },
     bulletList: {
-      marginLeft: 16,
-      marginTop: 8,
+      marginLeft: 8,
+      marginTop: 4,
     },
     bulletItem: {
       flexDirection: "row",
-      marginBottom: 4,
+      marginBottom: 2,
     },
     bulletPoint: {
-      width: 8,
-      textAlign: "center",
+      width: 10,
       color: accent.value,
     },
     bulletText: {
       flex: 1,
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
-      lineHeight: 1.6,
+      lineHeight,
       color: "#1f2937",
     },
     summaryText: {
-      fontFamily,
+      fontFamily: pdfFont,
       fontSize: `${fontSize}pt`,
       lineHeight,
       color: "#111827",
-      textAlign: "justify",
-      whiteSpace: "pre-wrap",
     },
     divider: {
-      borderBottomWidth: 2,
+      borderBottomWidth: 1.5,
       borderBottomColor: accent.value,
-      marginBottom: 16,
+      marginBottom: 12,
     },
   });
 }

@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
-
-interface AccentColorProps {
+export function AccentColor({
+  color: _color,
+  lightColor: _lightColor,
+}: {
   color: string;
   lightColor: string;
-}
-
-export function AccentColor({ color, lightColor }: AccentColorProps) {
-  useEffect(() => {
-    document.documentElement.style.setProperty("--accent-color", color);
-    document.documentElement.style.setProperty("--accent-light", lightColor);
-  }, [color, lightColor]);
-
+}) {
+  void _color;
+  void _lightColor;
   return null;
 }

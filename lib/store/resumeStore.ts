@@ -10,14 +10,22 @@ import type {
 } from "./types";
 import { DEFAULT_APPEARANCE } from "./types";
 import { calculateATSScore, type ATSScoreResult } from "../ats";
+import { createSampleData } from "../constants/sampleData";
 
 const STORAGE_KEY = "hirecraft:v1";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
-// Generate a unique ID
-const generateId = () => crypto.randomUUID?.() || Math.random().toString(36).slice(2);
+const generateId = () =>
+  (typeof crypto !== "undefined" && crypto.randomUUID?.()) ||
+  Math.random().toString(36).slice(2);
 
-// Create empty section factories
+function deepClone<T>(value: T): T {
+  if (typeof structuredClone === "function") {
+    return structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 const createPersonalSection = (): Section => ({
   id: generateId(),
   type: "personal",
@@ -121,7 +129,7 @@ const createExtracurricularsSection = (): Section => ({
   entries: [],
 });
 
-const createDefaultSections = (): Section[] => [
+export const createDefaultSections = (): Section[] => [
   createPersonalSection(),
   createSummarySection(),
   createEducationSection(),
@@ -132,38 +140,61 @@ const createDefaultSections = (): Section[] => [
   createAchievementsSection(),
   createLanguagesSection(),
   createExtracurricularsSection(),
-] as const;
+];
 
 const createEmptyResume = (name: string = "Untitled Resume"): Resume => ({
   id: generateId(),
   name,
   templateId: "classic",
-  appearance: DEFAULT_APPEARANCE,
+  appearance: deepClone(DEFAULT_APPEARANCE),
   sections: createDefaultSections(),
+  jobDescription: "",
+  atsScore: 0,
+  atsBreakdown: {},
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
 });
 
-// Migration function for future schema changes
+// Migration function for schema upgrades
 const migrate = (persistedState: unknown, version: number): unknown => {
-  if (version === 0) {
-    // v0 to v1 migration - add any new fields with defaults
-    const state = persistedState as { state?: { resumes?: Resume[] } };
-    if (state.state?.resumes) {
-      state.state.resumes = state.state.resumes.map((resume) => ({
-        ...resume,
-        appearance: {
-          ...DEFAULT_APPEARANCE,
-          ...resume.appearance,
-        } as AppearanceSettings,
-        jobDescription: resume.jobDescription || "",
-        atsScore: resume.atsScore || 0,
-        atsBreakdown: resume.atsBreakdown || {},
-      }));
-    }
-    return state;
+  const state = (persistedState || {}) as { resumes?: Resume[]; activeResumeId?: string | null };
+  if (!state.resumes || !Array.isArray(state.resumes)) {
+    return { resumes: [], activeResumeId: null };
   }
-  return persistedState;
+
+  if (version < 2) {
+    state.resumes = state.resumes.map((resume) => ({
+      ...resume,
+      appearance: {
+        ...DEFAULT_APPEARANCE,
+        ...resume.appearance,
+        margins: {
+          ...DEFAULT_APPEARANCE.margins,
+          ...(resume.appearance?.margins || {}),
+        },
+      },
+      jobDescription: resume.jobDescription || "",
+      atsScore: resume.atsScore || 0,
+      atsBreakdown: resume.atsBreakdown || {},
+      sections: (resume.sections || []).map((section) => {
+        if (section.type === "custom") {
+          return {
+            ...section,
+            entries: (section.entries || []).map((entry) => ({
+              id: entry.id || generateId(),
+              title: entry.title || "",
+              description: entry.description || entry.content || "",
+              startDate: entry.startDate,
+              endDate: entry.endDate,
+            })),
+          };
+        }
+        return section;
+      }),
+    }));
+  }
+
+  return state;
 };
 
 interface ResumeState {
@@ -172,7 +203,6 @@ interface ResumeState {
   isLoading: boolean;
   error: string | null;
 
-  // Actions
   createResume: (name?: string, useSampleData?: boolean) => string;
   deleteResume: (id: string) => void;
   duplicateResume: (id: string) => string;
@@ -191,7 +221,7 @@ interface ResumeState {
   calculateATSScore: (resumeId: string) => ATSScoreResult | null;
   refreshATSScore: (resumeId: string) => void;
   clearSampleData: (resumeId: string) => void;
-  importResumes: (resumes: Resume[]) => void;
+  clearAllResumes: () => void;
 }
 
 export const useResumeStore = create<ResumeState>()(
@@ -203,11 +233,19 @@ export const useResumeStore = create<ResumeState>()(
       error: null,
 
       createResume: (name = "Untitled Resume", useSampleData = false) => {
-        const newResume = createEmptyResume(name);
-        if (useSampleData) {
-          // Sample data will be applied separately via clearSampleData logic
-          // For now, just create empty - sample data is added in the builder
-        }
+        const base = createEmptyResume(name);
+        const newResume: Resume = useSampleData
+          ? {
+              ...base,
+              ...createSampleData(base),
+              name: name === "Untitled Resume" ? "Rahul Sharma — Sample Resume" : name,
+            }
+          : base;
+
+        const ats = calculateATSScore(newResume);
+        newResume.atsScore = ats.score;
+        newResume.atsBreakdown = ats.breakdown.sections;
+
         set((state) => ({
           resumes: [newResume, ...state.resumes],
           activeResumeId: newResume.id,
@@ -225,8 +263,9 @@ export const useResumeStore = create<ResumeState>()(
       duplicateResume: (id: string) => {
         const resume = get().resumes.find((r) => r.id === id);
         if (!resume) return "";
+        const cloned = deepClone(resume);
         const newResume: Resume = {
-          ...resume,
+          ...cloned,
           id: generateId(),
           name: `${resume.name} (Copy)`,
           createdAt: new Date().toISOString(),
@@ -240,9 +279,11 @@ export const useResumeStore = create<ResumeState>()(
       },
 
       renameResume: (id: string, name: string) => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
         set((state) => ({
           resumes: state.resumes.map((r) =>
-            r.id === id ? { ...r, name, updatedAt: new Date().toISOString() } : r
+            r.id === id ? { ...r, name: trimmed, updatedAt: new Date().toISOString() } : r
           ),
         }));
       },
@@ -271,7 +312,7 @@ export const useResumeStore = create<ResumeState>()(
               ? {
                   ...r,
                   sections: r.sections.map((s) =>
-                    s.id === sectionId ? { ...s, ...updates } as Section : s
+                    s.id === sectionId ? ({ ...s, ...updates } as Section) : s
                   ),
                   updatedAt: new Date().toISOString(),
                 }
@@ -287,7 +328,7 @@ export const useResumeStore = create<ResumeState>()(
             r.id === resumeId
               ? {
                   ...r,
-                  sections: [...r.sections, section].sort((a, b) => a.order - b.order) as Section[],
+                  sections: [...r.sections, section].sort((a, b) => a.order - b.order),
                   updatedAt: new Date().toISOString(),
                 }
               : r
@@ -302,7 +343,9 @@ export const useResumeStore = create<ResumeState>()(
             r.id === resumeId
               ? {
                   ...r,
-                  sections: r.sections.filter((s) => s.id !== sectionId),
+                  sections: r.sections
+                    .filter((s) => s.id !== sectionId)
+                    .map((s, idx) => ({ ...s, order: idx })),
                   updatedAt: new Date().toISOString(),
                 }
               : r
@@ -322,7 +365,7 @@ export const useResumeStore = create<ResumeState>()(
                       const section = r.sections.find((s) => s.id === id);
                       return section ? { ...section, order: index } : null;
                     })
-                    .filter(Boolean) as Section[],
+                    .filter((s): s is Section => s !== null),
                   updatedAt: new Date().toISOString(),
                 }
               : r
@@ -353,6 +396,7 @@ export const useResumeStore = create<ResumeState>()(
               ? {
                   ...r,
                   templateId,
+                  appearance: { ...r.appearance, templateId },
                   updatedAt: new Date().toISOString(),
                 }
               : r
@@ -373,7 +417,6 @@ export const useResumeStore = create<ResumeState>()(
               : r
           ),
         }));
-        // Auto-refresh ATS score when job description changes
         get().refreshATSScore(resumeId);
       },
 
@@ -412,16 +455,19 @@ export const useResumeStore = create<ResumeState>()(
             r.id === resumeId
               ? {
                   ...r,
+                  name: "Untitled Resume",
                   sections: emptySections,
+                  jobDescription: "",
                   updatedAt: new Date().toISOString(),
                 }
               : r
           ),
         }));
+        get().refreshATSScore(resumeId);
       },
 
-      importResumes: (resumes: Resume[]) => {
-        set({ resumes });
+      clearAllResumes: () => {
+        set({ resumes: [], activeResumeId: null });
       },
     }),
     {
@@ -438,7 +484,6 @@ export const useResumeStore = create<ResumeState>()(
   )
 );
 
-// Selectors
 export const selectResumes = (state: ResumeState) => state.resumes;
 export const selectActiveResume = (state: ResumeState) =>
   state.resumes.find((r) => r.id === state.activeResumeId) || null;

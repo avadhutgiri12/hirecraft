@@ -1,104 +1,91 @@
 /**
- * ATS Keyword Extraction
- * Extracts relevant keywords from job descriptions for ATS matching
+ * ATS Keyword Extraction & Text Analysis
+ * Extracts relevant keywords from job descriptions locally without AI.
  */
 
-// Common stop words to filter out
+import type { Section } from "../store/types";
+
 const STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
   "has", "he", "in", "is", "it", "its", "of", "on", "that", "the",
   "to", "was", "were", "will", "with", "or", "but", "not", "this",
-  "that", "these", "those", "we", "you", "your", "our", "their",
-  "his", "her", "she", "him", "them", "us", "me", "my", "i", "am",
-  "do", "does", "did", "have", "had", "having", "been", "being",
-  "can", "could", "should", "would", "may", "might", "must",
-  "shall", "will", "about", "above", "after", "again", "against",
-  "all", "also", "any", "because", "before", "below", "between",
-  "both", "each", "few", "more", "most", "other", "some", "such",
-  "than", "too", "very", "just", "now", "then", "here", "there",
-  "when", "where", "why", "how", "what", "which", "who", "whom",
-  "whose", "if", "else", "so", "only", "own", "same", "such",
-  "than", "too", "very", "s", "t", "don", "should", "now", "d",
-  "ll", "m", "o", "re", "ve", "y", "ain", "aren", "couldn",
-  "didn", "doesn", "hadn", "hasn", "haven", "isn", "ma", "mightn",
-  "mustn", "needn", "shan", "shouldn", "wasn", "weren", "won",
-  "wouldn", "rt", "et", "al", "etc", "eg", "ie", "vs"
+  "these", "those", "we", "you", "your", "our", "their", "his", "her",
+  "she", "him", "them", "us", "me", "my", "i", "am", "do", "does",
+  "did", "have", "had", "having", "been", "being", "can", "could",
+  "should", "would", "may", "might", "must", "shall", "about", "above",
+  "after", "again", "against", "all", "also", "any", "because", "before",
+  "below", "between", "both", "each", "few", "more", "most", "other",
+  "some", "such", "than", "too", "very", "just", "now", "then", "here",
+  "there", "when", "where", "why", "how", "what", "which", "who", "whom",
+  "whose", "if", "else", "so", "only", "own", "same", "etc", "eg", "ie",
+  "vs", "including", "using", "work", "working", "experience", "role",
+  "team", "ability", "skills", "knowledge", "strong", "good", "well",
+  "required", "preferred", "plus", "years", "year", "looking", "join",
 ]);
 
-// Common technical/skill keywords that are valuable for ATS
-const TECH_KEYWORDS = new Set([
+export const TECH_KEYWORDS = new Set([
   // Programming languages
-  "javascript", "typescript", "python", "java", "c++", "c#", "go", "rust",
-  "ruby", "php", "swift", "kotlin", "scala", "r", "matlab", "sql", "html",
-  "css", "bash", "powershell", "perl", "lua", "dart", "elixir", "clojure",
-  "haskell", "f#", "vb.net", "assembly", "cobol", "fortran", "pascal",
-  "objective-c", "groovy", "julia", "crystal", "nim", "zig", "v",
+  "javascript", "typescript", "python", "java", "c++", "c#", "go", "golang", "rust",
+  "ruby", "php", "swift", "kotlin", "scala", "r", "matlab", "sql", "html", "html5",
+  "css", "css3", "bash", "powershell", "dart", "elixir",
   // Frameworks & Libraries
-  "react", "vue", "angular", "svelte", "next.js", "nuxt", "remix", "gatsby",
-  "express", "fastapi", "django", "flask", "spring", "spring boot", "asp.net",
-  "laravel", "rails", "node.js", "deno", "bun", "nestjs", "koa", "hapi",
-  "gin", "echo", "fiber", "actix", "rocket", "warp", "axum", "tokio",
+  "react", "reactjs", "vue", "vuejs", "angular", "svelte", "next.js", "nextjs", "nuxt",
+  "remix", "express", "expressjs", "fastapi", "django", "flask", "spring", "spring boot",
+  "asp.net", "laravel", "rails", "node.js", "nodejs", "deno", "bun", "nestjs",
+  "tailwind", "tailwind css", "redux", "zustand", "prisma", "drizzle",
   "tensorflow", "pytorch", "keras", "scikit-learn", "pandas", "numpy",
-  "jax", "hugging face", "transformers", "langchain", "llamaindex",
+  "hugging face", "langchain", "llamaindex", "react native", "flutter",
   // Databases
-  "postgresql", "mysql", "mongodb", "redis", "sqlite", "oracle", "sql server",
-  "cassandra", "dynamodb", "firebase", "supabase", "planetscale", "neon",
-  "mariadb", "cockroachdb", "timescaledb", "clickhouse", "elasticsearch",
-  "opensearch", "solr", "meilisearch", "typesense",
+  "postgresql", "postgres", "mysql", "mongodb", "redis", "sqlite", "oracle",
+  "sql server", "cassandra", "dynamodb", "firebase", "supabase", "elasticsearch",
   // Cloud & DevOps
   "aws", "azure", "gcp", "google cloud", "docker", "kubernetes", "k8s",
-  "terraform", "ansible", "helm", "argocd", "flux", "jenkins", "gitlab ci",
-  "github actions", "circleci", "travis", "teamcity", "bamboo", "drone",
-  "prometheus", "grafana", "datadog", "new relic", "splunk", "elk",
-  "istio", "linkerd", "consul", "vault", "nomad", "packer", "vagrant",
+  "terraform", "ansible", "jenkins", "gitlab ci", "github actions", "vercel",
+  "railway", "netlify", "prometheus", "grafana", "nginx", "linux",
   // Tools & Platforms
-  "git", "github", "gitlab", "bitbucket", "jira", "confluence", "notion",
-  "slack", "teams", "discord", "figma", "sketch", "adobe xd", "zeplin",
-  "postman", "insomnia", "swagger", "openapi", "graphql", "rest", "grpc",
-  "protobuf", "messagepack", "avro", "kafka", "rabbitmq", "nats", "pulsar",
-  "redis", "memcached", "varnish", "nginx", "apache", "caddy", "traefik",
-  "envoy", "haproxy", "keepalived", "corosync", "pacemaker",
+  "git", "github", "gitlab", "jira", "figma", "postman", "swagger", "openapi",
+  "graphql", "rest", "rest api", "restful", "grpc", "kafka", "rabbitmq", "websockets",
   // Concepts
-  "microservices", "monolith", "serverless", "faas", "baas", "event-driven",
-  "cqrs", "event sourcing", "domain-driven design", "ddd", "clean architecture",
-  "hexagonal architecture", "onion architecture", "tdd", "bdd", "ci/cd",
-  "continuous integration", "continuous deployment", "continuous delivery",
-  "gitops", "devops", "sre", "platform engineering", "observability",
-  "monitoring", "logging", "tracing", "profiling", "load testing",
-  "performance optimization", "caching", "sharding", "replication",
-  "high availability", "disaster recovery", "backup", "restore",
-  "security", "authentication", "authorization", "oauth", "oidc", "saml",
-  "jwt", "api gateway", "service mesh", "sidecar", "ambassador",
-  "data structures", "algorithms", "design patterns", "solid principles",
-  "oop", "functional programming", "reactive programming", "async await",
-  "promises", "observables", "streams", "event loop", "concurrency",
-  "parallelism", "multithreading", "multiprocessing", "distributed systems",
-  "consensus", "raft", "paxos", "cap theorem", "acid", "base",
-  "sql", "nosql", "newsql", "orm", "odm", "query builder", "migrations",
-  "indexing", "query optimization", "execution plan", "normalization",
-  "denormalization", "etl", "elt", "data pipeline", "data warehouse",
-  "data lake", "lakehouse", "olap", "oltp", "bi", "analytics", "reporting",
-  "dashboard", "visualization", "charting", "ml", "ai", "deep learning",
-  "nlp", "computer vision", "reinforcement learning", "generative ai",
-  "llm", "rag", "fine-tuning", "prompt engineering", "vector database",
-  "embeddings", "semantic search", "hybrid search", "retrieval",
-  "ranking", "reranking", "agent", "workflow", "orchestration",
-  // Soft skills / Business
+  "microservices", "serverless", "ci/cd", "devops", "sre", "observability",
+  "caching", "security", "authentication", "authorization", "oauth", "jwt",
+  "data structures", "algorithms", "dsa", "design patterns", "solid",
+  "oop", "object-oriented", "distributed systems", "system design", "unit testing",
+  "testing", "jest", "vitest", "cypress", "playwright", "machine learning",
+  "deep learning", "nlp", "computer vision", "generative ai", "llm", "rag",
+  "prompt engineering", "seo", "accessibility", "responsive design",
+]);
+
+export const SOFT_KEYWORDS = new Set([
   "leadership", "management", "mentoring", "coaching", "communication",
   "collaboration", "teamwork", "problem solving", "critical thinking",
-  "analytical", "creative", "innovative", "adaptable", "flexible",
-  "organized", "detail-oriented", "time management", "prioritization",
-  "agile", "scrum", "kanban", "waterfall", "lean", "six sigma",
-  "project management", "product management", "stakeholder management",
-  "requirements gathering", "specification", "documentation",
-  "technical writing", "presentation", "public speaking", "negotiation",
-  "conflict resolution", "decision making", "strategic planning",
-  "roadmap", "okrs", "kpis", "metrics", "data-driven", "customer-focused",
-  "user experience", "ux", "ui", "design thinking", "user research",
-  "usability testing", "a/b testing", "experimentation", "growth",
-  "marketing", "sales", "business development", "partnerships",
-  "finance", "budgeting", "forecasting", "revenue", "profit", "roi",
-  "cost optimization", "resource allocation", "capacity planning"
+  "analytical", "adaptable", "time management", "prioritization",
+  "agile", "scrum", "kanban", "project management", "product management",
+  "stakeholder management", "documentation", "technical writing", "presentation",
+  "data-driven", "customer-focused", "user experience", "ux", "ui",
+  "ownership", "cross-functional", "debugging", "code review",
+]);
+
+export const ACTION_VERBS = new Set([
+  "accelerated", "achieved", "architected", "automated", "built", "championed",
+  "collaborated", "configured", "consolidated", "constructed", "coordinated",
+  "created", "debugged", "decreased", "delivered", "deployed", "designed",
+  "developed", "devised", "diagnosed", "directed", "documented", "drove",
+  "eliminated", "enabled", "engineered", "enhanced", "established", "evaluated",
+  "executed", "expanded", "expedited", "facilitated", "formulated", "founded",
+  "generated", "grew", "guided", "headed", "identified", "implemented",
+  "improved", "increased", "initiated", "innovated", "integrated", "introduced",
+  "investigated", "launched", "led", "leveraged", "maintained", "managed",
+  "mentored", "migrated", "modeled", "modernized", "monitored", "navigated",
+  "negotiated", "operated", "optimized", "orchestrated", "organized", "overhauled",
+  "partnered", "performed", "pioneered", "planned", "prepared", "presented",
+  "prioritized", "produced", "programmed", "proposed", "prototyped", "published",
+  "re-architected", "rebuilt", "redesigned", "reduced", "refactored", "refined",
+  "remediated", "replaced", "researched", "resolved", "restructured", "revamped",
+  "reviewed", "scaled", "scheduled", "secured", "shipped", "simplified",
+  "solved", "spearheaded", "standardized", "streamlined", "strengthened",
+  "structured", "supervised", "supported", "surpassed", "sustained", "tested",
+  "trained", "transformed", "translated", "troubleshot", "unified", "upgraded",
+  "validated", "visualized", "won", "wrote",
 ]);
 
 export interface ExtractedKeywords {
@@ -108,36 +95,31 @@ export interface ExtractedKeywords {
   frequency: Map<string, number>;
 }
 
+export interface KeywordPlacementHint {
+  keyword: string;
+  category: "technical" | "soft" | "domain";
+  suggestedSection: "skills" | "projects" | "experience" | "summary";
+  hint: string;
+}
+
 function normalizeToken(token: string): string {
   return token
     .toLowerCase()
-    .replace(/[^a-z0-9+#.-]/g, "")
+    .replace(/[^a-z0-9+#.\s/-]/g, "")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
-function isLikelySkill(token: string): boolean {
-  const normalized = normalizeToken(token);
+function isKnownKeyword(normalized: string): boolean {
+  return TECH_KEYWORDS.has(normalized) || SOFT_KEYWORDS.has(normalized);
+}
+
+function isLikelyUnigram(normalized: string): boolean {
   if (normalized.length < 2) return false;
   if (STOP_WORDS.has(normalized)) return false;
   if (/^\d+$/.test(normalized)) return false;
-  return TECH_KEYWORDS.has(normalized) || /^[a-z][a-z0-9+#.-]*[a-z0-9]$/.test(normalized);
-}
-
-function extractNgrams(text: string, n: number): string[] {
-  const tokens = text
-    .toLowerCase()
-    .split(/[\s,;:()[\]{}|\\\/]+/)
-    .map(normalizeToken)
-    .filter(t => t.length > 0);
-
-  const ngrams: string[] = [];
-  for (let i = 0; i <= tokens.length - n; i++) {
-    const ngram = tokens.slice(i, i + n).join(" ");
-    if (isLikelySkill(ngram)) {
-      ngrams.push(ngram);
-    }
-  }
-  return ngrams;
+  if (isKnownKeyword(normalized)) return true;
+  return /^[a-z][a-z0-9+#.-]*[a-z0-9+#]$/.test(normalized) && normalized.length >= 3;
 }
 
 export function extractKeywords(jobDescription: string): ExtractedKeywords {
@@ -152,26 +134,43 @@ export function extractKeywords(jobDescription: string): ExtractedKeywords {
 
   const frequency = new Map<string, number>();
 
-  // Extract unigrams, bigrams, and trigrams
-  const allNgrams = [
-    ...extractNgrams(jobDescription, 1),
-    ...extractNgrams(jobDescription, 2),
-    ...extractNgrams(jobDescription, 3),
-  ];
+  // Tokenize preserving tech punctuation (c++, c#, next.js, ci/cd)
+  const rawTokens = jobDescription
+    .toLowerCase()
+    .split(/[\s,;:()[\]{}|\\]+/)
+    .map((t) => normalizeToken(t).replace(/^[.-]+|[.-]+$/g, ""))
+    .filter((t) => t.length > 0);
 
-  // Count frequencies
-  for (const ngram of allNgrams) {
-    frequency.set(ngram, (frequency.get(ngram) || 0) + 1);
+  // Extract unigrams
+  for (const token of rawTokens) {
+    if (isLikelyUnigram(token)) {
+      frequency.set(token, (frequency.get(token) || 0) + 1);
+    }
   }
 
-  // Sort by frequency
+  // Extract known multi-word phrases (bigrams and trigrams)
+  for (let n = 2; n <= 3; n++) {
+    for (let i = 0; i <= rawTokens.length - n; i++) {
+      const phrase = rawTokens.slice(i, i + n).join(" ");
+      if (isKnownKeyword(phrase)) {
+        // Boost multi-word exact phrase matches
+        frequency.set(phrase, (frequency.get(phrase) || 0) + 2);
+      }
+    }
+  }
+
+  // Sort by known-keyword priority, then frequency
   const sortedKeywords = Array.from(frequency.entries())
-    .sort((a, b) => b[1] - a[1])
+    .sort((a, b) => {
+      const aKnown = isKnownKeyword(a[0]) ? 1 : 0;
+      const bKnown = isKnownKeyword(b[0]) ? 1 : 0;
+      if (aKnown !== bKnown) return bKnown - aKnown;
+      return b[1] - a[1];
+    })
     .map(([keyword]) => keyword);
 
-  // Separate technical vs soft (heuristic)
-  const technical = sortedKeywords.filter(k => TECH_KEYWORDS.has(normalizeToken(k)));
-  const soft = sortedKeywords.filter(k => !TECH_KEYWORDS.has(normalizeToken(k)));
+  const technical = sortedKeywords.filter((k) => TECH_KEYWORDS.has(k));
+  const soft = sortedKeywords.filter((k) => SOFT_KEYWORDS.has(k));
 
   return {
     technical,
@@ -186,23 +185,84 @@ export function getTopKeywords(jobDescription: string, limit: number = 30): stri
   return all.slice(0, limit);
 }
 
-export function matchKeywords(resumeText: string, jobKeywords: string[]): {
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function textContainsKeyword(textLower: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase().trim();
+  if (!kw) return false;
+  // For alphanumeric keywords, require word-like boundaries so "java" doesn't match "javascript"
+  if (/^[a-z0-9\s.-]+$/.test(kw)) {
+    const pattern = new RegExp(`(^|[^a-z0-9+#.])${escapeRegex(kw)}([^a-z0-9+#.]|$)`, "i");
+    return pattern.test(textLower);
+  }
+  return textLower.includes(kw);
+}
+
+export function matchKeywords(
+  resumeText: string,
+  jobKeywords: string[]
+): {
   matched: string[];
   missing: string[];
   matchPercentage: number;
+  jobKeywords: string[];
 } {
   const resumeLower = resumeText.toLowerCase();
-  const matched = jobKeywords.filter(kw => resumeLower.includes(kw.toLowerCase()));
-  const missing = jobKeywords.filter(kw => !resumeLower.includes(kw.toLowerCase()));
-  const matchPercentage = jobKeywords.length > 0
-    ? Math.round((matched.length / jobKeywords.length) * 100)
-    : 0;
+  const matched = jobKeywords.filter((kw) => textContainsKeyword(resumeLower, kw));
+  const missing = jobKeywords.filter((kw) => !textContainsKeyword(resumeLower, kw));
+  const matchPercentage =
+    jobKeywords.length > 0 ? Math.round((matched.length / jobKeywords.length) * 100) : 0;
 
-  return { matched, missing, matchPercentage };
+  return { matched, missing, matchPercentage, jobKeywords };
+}
+
+export function suggestKeywordPlacements(
+  missingKeywords: string[],
+  sections: Section[]
+): KeywordPlacementHint[] {
+  const hasExperience = sections.some(
+    (s) => s.type === "experience" && s.visible && s.entries.length > 0
+  );
+  const hasProjects = sections.some(
+    (s) => s.type === "projects" && s.visible && s.entries.length > 0
+  );
+
+  return missingKeywords.slice(0, 12).map((keyword) => {
+    const norm = normalizeToken(keyword);
+    if (TECH_KEYWORDS.has(norm)) {
+      const target = hasProjects ? "projects" : "skills";
+      return {
+        keyword,
+        category: "technical",
+        suggestedSection: "skills",
+        hint: `Add "${keyword}" to Skills${target === "projects" ? " or demonstrate it in a Project bullet" : ""}`,
+      };
+    }
+    if (SOFT_KEYWORDS.has(norm)) {
+      const target = hasExperience ? "experience" : "summary";
+      return {
+        keyword,
+        category: "soft",
+        suggestedSection: target,
+        hint:
+          target === "experience"
+            ? `Show "${keyword}" in an Experience bullet or Summary`
+            : `Highlight "${keyword}" in your Professional Summary`,
+      };
+    }
+    return {
+      keyword,
+      category: "domain",
+      suggestedSection: hasExperience ? "experience" : "projects",
+      hint: `Weave "${keyword}" into a relevant Experience/Project bullet or Summary if accurate`,
+    };
+  });
 }
 
 // Generate resume text for keyword matching
-export function generateResumeText(sections: any[]): string {
+export function generateResumeText(sections: Section[]): string {
   const texts: string[] = [];
 
   for (const section of sections) {
@@ -210,7 +270,13 @@ export function generateResumeText(sections: any[]): string {
 
     switch (section.type) {
       case "personal":
-        texts.push(section.fullName, section.headline, section.email, section.phone, section.location);
+        texts.push(
+          section.fullName,
+          section.headline,
+          section.email,
+          section.phone,
+          section.location
+        );
         if (section.linkedin) texts.push(section.linkedin);
         if (section.github) texts.push(section.github);
         if (section.portfolio) texts.push(section.portfolio);
@@ -223,7 +289,14 @@ export function generateResumeText(sections: any[]): string {
         break;
       case "education":
         for (const entry of section.entries || []) {
-          texts.push(entry.institution, entry.degree, entry.field, entry.location, entry.coursework, entry.honors);
+          texts.push(
+            entry.institution,
+            entry.degree,
+            entry.field,
+            entry.location,
+            entry.coursework,
+            entry.honors
+          );
           if (entry.cgpa) texts.push(entry.cgpa);
           if (entry.percentage) texts.push(entry.percentage);
         }
@@ -279,11 +352,11 @@ export function generateResumeText(sections: any[]): string {
         break;
       case "custom":
         for (const entry of section.entries || []) {
-          texts.push(entry.content);
+          texts.push(entry.title, entry.description, entry.content || "");
         }
         break;
     }
   }
 
-  return texts.join(" ");
+  return texts.filter(Boolean).join(" ");
 }

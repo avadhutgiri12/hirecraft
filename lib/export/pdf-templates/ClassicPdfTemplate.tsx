@@ -1,7 +1,19 @@
 import React from "react";
 import { Page, View, Text } from "@react-pdf/renderer";
 import type { Resume, AppearanceSettings, TemplateLayoutConfig, Section } from "@/lib/store/types";
-import { createBaseStyles, formatDate, isPersonalSection, isSummarySection, isSkillsSection, hasEntries } from "./base";
+import {
+  createBaseStyles,
+  getAccentPalette,
+  getContactItems,
+  getEducationGradeText,
+  getEntryDateText,
+  getEntryPrimaryTitle,
+  getEntrySubtitle,
+  hasEntries,
+  isPersonalSection,
+  isSkillsSection,
+  isSummarySection,
+} from "./base";
 
 interface ClassicPdfTemplateProps {
   resume: Resume;
@@ -10,29 +22,32 @@ interface ClassicPdfTemplateProps {
 
 export function ClassicPdfTemplate({ resume, appearance }: ClassicPdfTemplateProps) {
   const styles = createBaseStyles(appearance);
-  const { accentColor, fontFamily, fontSize, margins } = appearance;
-  const accent = { value: accentColor, light: accentColor.replace("#", "") }; // simplified for PDF
+  const accent = getAccentPalette(appearance.accentColor);
 
-  // Render Personal Section
+  const visibleSections = [...resume.sections]
+    .filter((s) => s.visible)
+    .sort((a, b) => a.order - b.order);
+
   const renderPersonalSection = () => {
-    const personalSection = resume.sections.find((s) => s.type === "personal" && s.visible);
-    if (!personalSection || !isPersonalSection(personalSection)) return null;
+    const personalSection = visibleSections.find(isPersonalSection);
+    if (!personalSection) return null;
 
     return (
       <View style={styles.section} key={personalSection.id}>
-        <View style={{ borderBottomWidth: 2, borderBottomColor: accent.value, marginBottom: 16, paddingBottom: 16 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap" }}>
-            <View>
-              {personalSection.fullName && <Text style={styles.personalName}>{personalSection.fullName}</Text>}
-              {personalSection.headline && <Text style={styles.personalHeadline}>{personalSection.headline}</Text>}
+        <View style={{ borderBottomWidth: 2, borderBottomColor: accent.value, paddingBottom: 10 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.personalName}>{personalSection.fullName || "Your Name"}</Text>
+              {personalSection.headline && (
+                <Text style={styles.personalHeadline}>{personalSection.headline}</Text>
+              )}
             </View>
-            <View style={{ textAlign: "right" }}>
-              {personalSection.email && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.email}</Text>}
-              {personalSection.phone && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.phone}</Text>}
-              {personalSection.location && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.location}</Text>}
-              {personalSection.linkedin && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.linkedin}</Text>}
-              {personalSection.github && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.github}</Text>}
-              {personalSection.portfolio && <Text style={[styles.entryMeta, { marginBottom: 2 }]}>{personalSection.portfolio}</Text>}
+            <View style={{ textAlign: "right", maxWidth: "45%" }}>
+              {getContactItems(personalSection).map((item, idx) => (
+                <Text key={idx} style={[styles.entryMeta, { marginBottom: 2 }]}>
+                  {item}
+                </Text>
+              ))}
             </View>
           </View>
         </View>
@@ -40,32 +55,31 @@ export function ClassicPdfTemplate({ resume, appearance }: ClassicPdfTemplatePro
     );
   };
 
-  // Render Summary Section
   const renderSummarySection = (section: Section) => {
     if (!isSummarySection(section) || !section.content) return null;
     return (
       <View style={styles.section} key={section.id}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
+        <Text style={styles.sectionHeading} minPresenceAhead={36}>{section.title}</Text>
         <Text style={styles.summaryText}>{section.content}</Text>
       </View>
     );
   };
 
-  // Render Skills Section
   const renderSkillsSection = (section: Section) => {
     if (!isSkillsSection(section) || !section.groups) return null;
+    const populated = section.groups.filter((g) => g.skills?.length > 0);
+    if (populated.length === 0) return null;
+
     return (
       <View style={styles.section} key={section.id}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
+        <Text style={styles.sectionHeading} minPresenceAhead={36}>{section.title}</Text>
         <View>
-          {section.groups.map((group) => (
-            <View key={group.id} style={styles.skillGroup}>
-              <Text style={styles.skillGroupName}>{group.name}</Text>
-              {group.skills?.map((skill: string) => (
-                <Text key={skill} style={styles.skillTag}>
-                  {skill}
-                </Text>
-              ))}
+          {populated.map((group) => (
+            <View key={group.id} style={{ marginBottom: 4 }}>
+              <Text style={styles.summaryText}>
+                <Text style={{ fontWeight: "bold" }}>{group.name}: </Text>
+                {group.skills.join(", ")}
+              </Text>
             </View>
           ))}
         </View>
@@ -73,68 +87,85 @@ export function ClassicPdfTemplate({ resume, appearance }: ClassicPdfTemplatePro
     );
   };
 
-  // Render Entry-based Sections (Education, Experience, Projects, etc.)
   const renderEntrySection = (section: Section) => {
     if (!hasEntries(section) || !section.entries.length) return null;
     return (
       <View style={styles.section} key={section.id}>
-        <Text style={styles.sectionHeading}>{section.title}</Text>
+        <Text style={styles.sectionHeading} minPresenceAhead={36}>{section.title}</Text>
         <View>
-          {section.entries.map((entry) => (
-            <View key={entry.id} style={styles.entryContainer}>
-              <View style={styles.entryHeader}>
-                <View style={styles.entryLeft}>
-                  {entry.role && <Text style={styles.entryTitle}>{entry.role}</Text>}
-                  {entry.company && <Text style={styles.entrySubtitle}>{entry.company}</Text>}
-                  {entry.institution && <Text style={styles.entryTitle}>{entry.institution}</Text>}
-                  {entry.degree && entry.field && <Text style={styles.entrySubtitle}>{entry.degree} in {entry.field}</Text>}
-                  {entry.name && <Text style={styles.entryTitle}>{entry.name}</Text>}
-                  {entry.title && <Text style={styles.entryTitle}>{entry.title}</Text>}
+          {section.entries.map((entry) => {
+            const title = getEntryPrimaryTitle(entry);
+            const subtitle = getEntrySubtitle(entry);
+            const dateText = getEntryDateText(entry, appearance.dateFormat);
+            const gradeText = getEducationGradeText(entry);
+
+            return (
+              <View key={entry.id} style={styles.entryContainer} wrap={false}>
+                <View style={styles.entryHeader}>
+                  <View style={styles.entryLeft}>
+                    {title && <Text style={styles.entryTitle}>{title}</Text>}
+                    {subtitle && <Text style={styles.entrySubtitle}>{subtitle}</Text>}
+                  </View>
+                  <View style={styles.entryRight}>
+                    {"location" in entry && entry.location && (
+                      <Text style={styles.entryMeta}>{entry.location}</Text>
+                    )}
+                    {dateText && <Text style={styles.entryMeta}>{dateText}</Text>}
+                    {gradeText && <Text style={styles.entryMeta}>{gradeText}</Text>}
+                    {"link" in entry && entry.link && (
+                      <Text style={[styles.entryMeta, { color: accent.value }]}>{entry.link}</Text>
+                    )}
+                  </View>
                 </View>
-                <View style={styles.entryRight}>
-                  {entry.location && <Text style={styles.entryMeta}>{entry.location}</Text>}
-                  <Text style={styles.entryMeta}>
-                    {formatDate(entry.startDate, appearance.dateFormat)}
-                    {entry.endDate && ` – ${formatDate(entry.endDate, appearance.dateFormat)}`}
-                    {entry.isPresent && " – Present"}
+
+                {"techStack" in entry && entry.techStack?.length > 0 && (
+                  <Text style={[styles.entryMeta, { color: "#374151", marginBottom: 3 }]}>
+                    <Text style={{ fontWeight: "bold" }}>Tech: </Text>
+                    {entry.techStack.join(", ")}
                   </Text>
-                  {entry.cgpa && <Text style={styles.entryMeta}>CGPA: {entry.cgpa}</Text>}
-                  {entry.percentage && <Text style={styles.entryMeta}>{entry.percentage}</Text>}
-                  {entry.link && <Text style={[styles.entryMeta, { color: accent.value }]}>{entry.link}</Text>}
-                  {entry.techStack && entry.techStack.length > 0 && (
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 4 }}>
-                      {entry.techStack.map((tech: string) => (
-                        <Text key={tech} style={[styles.skillTag, { fontSize: `${fontSize - 2}pt` }]}>{tech}</Text>
-                      ))}
-                    </View>
-                  )}
-                </View>
+                )}
+
+                {"bullets" in entry && entry.bullets?.length > 0 && (
+                  <View style={styles.bulletList}>
+                    {entry.bullets.filter(Boolean).map((bullet, i) => (
+                      <View key={i} style={styles.bulletItem}>
+                        <Text style={styles.bulletPoint}>•</Text>
+                        <Text style={styles.bulletText}>{bullet}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {"description" in entry && entry.description && (
+                  <Text style={[styles.summaryText, { marginTop: 3 }]}>{entry.description}</Text>
+                )}
+                {"content" in entry && entry.content && !("description" in entry && entry.description) && (
+                  <Text style={[styles.summaryText, { marginTop: 3 }]}>{entry.content}</Text>
+                )}
+                {"proficiency" in entry && entry.proficiency && (
+                  <Text style={[styles.entryMeta, { marginTop: 2 }]}>
+                    Proficiency: {entry.proficiency}
+                  </Text>
+                )}
+                {"coursework" in entry && entry.coursework && (
+                  <Text style={[styles.summaryText, { marginTop: 3 }]}>
+                    <Text style={{ fontWeight: "bold" }}>Coursework: </Text>
+                    {entry.coursework}
+                  </Text>
+                )}
+                {"honors" in entry && entry.honors && (
+                  <Text style={[styles.summaryText, { marginTop: 3 }]}>
+                    <Text style={{ fontWeight: "bold" }}>Honors: </Text>
+                    {entry.honors}
+                  </Text>
+                )}
               </View>
-              {entry.bullets && entry.bullets.length > 0 && (
-                <View style={styles.bulletList}>
-                  {entry.bullets.map((bullet: string, i: number) => (
-                    <View key={i} style={styles.bulletItem}>
-                      <Text style={styles.bulletPoint}>•</Text>
-                      <Text style={styles.bulletText}>{bullet}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-              {entry.description && <Text style={[styles.entryMeta, { marginTop: 8, color: "#111827" }]}>{entry.description}</Text>}
-              {entry.proficiency && <Text style={[styles.entryMeta, { marginTop: 8, color: "#111827" }]}>Proficiency: {entry.proficiency}</Text>}
-              {entry.coursework && <Text style={[styles.entryMeta, { marginTop: 8, color: "#111827" }]}><Text style={{ fontWeight: "bold" }}>Coursework:</Text> {entry.coursework}</Text>}
-              {entry.honors && <Text style={[styles.entryMeta, { marginTop: 8, color: "#111827" }]}><Text style={{ fontWeight: "bold" }}>Honors:</Text> {entry.honors}</Text>}
-            </View>
-          ))}
+            );
+          })}
         </View>
       </View>
     );
   };
-
-  // Render all sections in order
-  const visibleSections = resume.sections
-    .filter((s) => s.visible)
-    .sort((a, b) => a.order - b.order);
 
   return (
     <Page size="A4" style={styles.page}>
