@@ -31,8 +31,7 @@ npm run lint         # ESLint (uses next config)
 
 ### Tech Stack
 - **Next.js 16** (App Router, TypeScript strict)
-- **React 19** (with concurrent features)
-- **Tailwind CSS v4** + **shadcn/ui** (using @base-ui/react primitives)
+- **Tailwind CSS v4** + **shadcn/ui** (Radix UI primitives)
 - **Zustand** with `persist` middleware for localStorage state
 - **react-hook-form + zod** for forms
 - **dnd-kit** for drag-and-drop reordering
@@ -55,17 +54,17 @@ app/
     │   └── page.tsx           # AI settings page
     └── builder/
         └── [id]/
-            └── page.tsx       # Builder wizard (dynamic route)
+            └── page.tsx       # Builder wizard
 
 components/
-├── ui/                        # shadcn/ui components (20 installed)
-├── builder/                   # Builder components (Sidebar, Wizard, Preview, SectionEditor, AppearancePanel)
-├── templates/                 # 6 template components (Classic, Minimal, Modern, Sidebar, BoldHeader, CreativeClean)
-├── ai/                        # AI components (empty, for Phase 7)
-├── ats/                       # ATS components (empty, for Phase 6)
-├── dashboard/                 # Dashboard components (empty, for Phase 2)
-├── export/                    # Export components (empty, for Phase 5)
-└── common/                    # Common components (empty, for shared UI)
+├── ui/                        # shadcn/ui components (18 installed)
+├── builder/                   # Builder feature components
+│   ├── BuilderSidebar.tsx
+│   ├── BuilderPreview.tsx
+│   ├── BuilderWizard.tsx
+│   ├── AppearancePanel.tsx
+│   └── SectionEditor.tsx
+└── (to be organized by feature)
 
 lib/
 ├── store/
@@ -75,18 +74,26 @@ lib/
 ├── templates/
 │   ├── definitions.ts         # 6 template configs (single source of truth)
 │   └── tokens.ts              # Design tokens (colors, spacing, fonts, A4 dims)
+├── export/
+│   ├── pdf.ts                 # PDF generation & download (entry point)
+│   ├── docx.ts                # DOCX generation & download (entry point)
+│   └── pdf-templates/         # 6 template-specific PDF components
+│       ├── base.ts            # Shared styles, type guards, utilities
+│       ├── ClassicPdfTemplate.tsx
+│       ├── MinimalPdfTemplate.tsx
+│       ├── ModernPdfTemplate.tsx
+│       ├── SidebarPdfTemplate.tsx
+│       ├── BoldHeaderPdfTemplate.tsx
+│       └── CreativeCleanPdfTemplate.tsx
 ├── utils/
 │   ├── storage.ts             # localStorage quota guards
 │   ├── cn.ts                  # clsx + tailwind-merge helper
 │   └── dates.ts               # Date formatting (MMM YYYY, etc.)
-├── constants/
-│   ├── sampleData.ts          # Indian fresher sample resume
-│   └── fonts.ts               # ATS-safe font list
-├── export/                    # Export utilities (empty, for Phase 5)
-└── templates/                 # Template definitions (duplicate, see above)
+└── constants/
+    └── sampleData.ts          # Indian fresher sample resume
 
 hooks/
-└── (empty, for future custom hooks)
+└── (to be created)
 ```
 
 ### Data Model (Key Types)
@@ -146,14 +153,6 @@ Single source of truth in `lib/templates/definitions.ts`:
 - `getEffectiveAppearance()` — merges user settings with template defaults
 - DOCX export only for ATS-Friendly templates
 
-All 6 templates are implemented in `components/templates/`:
-- `ClassicTemplate.tsx` — traditional serif-leaning, ruled headings
-- `MinimalTemplate.tsx` — lots of whitespace, plain type
-- `ModernTemplate.tsx` — single column, tasteful accent color
-- `SidebarTemplate.tsx` — two-column with colored sidebar
-- `BoldHeaderTemplate.tsx` — large colored header band
-- `CreativeCleanTemplate.tsx` — clean layout with accent shapes
-
 ### LocalStorage
 
 - **`hirecraft:v1`** — resumes (array of Resume objects)
@@ -176,19 +175,26 @@ All 6 templates are implemented in `components/templates/`:
 - Added Alert component, Settings link in dashboard header
 - Build + lint passing
 
-**Phase 3 In Progress** 🔄
-- Builder wizard with live preview and section editing
-- 6 templates implemented
-- Appearance panel with template picker, colors, typography, spacing
-- Section editor with all 11 section types
-- Drag-and-drop reordering (dnd-kit)
-- Autosave with debounced persistence
-- One-page indicator placeholder
-- Build passing, lint has pre-existing issues
+**Phase 3 Complete** ✅
+- Builder wizard with step-by-step section editing
+- Live preview with template switching
+- Classic template (ATS-friendly single column)
+- Drag-and-drop section reordering (dnd-kit)
+- SectionEditor for all 11 section types
+
+**Phase 4 Complete** ✅
+- All 6 templates: classic, minimal, modern, sidebar, bold-header, creative-clean
+- Appearance panel with font, spacing, margins, accent color, date format, heading style
+- Template-aware layout system (single vs multi-column)
+
+**Phase 5 Complete** ✅
+- PDF export for all 6 templates using @react-pdf/renderer
+- DOCX export for ATS-friendly templates (classic, minimal, modern) using docx package
+- Export buttons integrated in builder header
+- Selectable text PDF output (no html2canvas)
+- Template-specific PDF components in `lib/export/pdf-templates/`
 
 **Next Phases:**
-- Phase 4: Template picker thumbnails, complete appearance panel polish
-- Phase 5: PDF/DOCX export (@react-pdf/renderer, docx package)
 - Phase 6: Rule-based ATS scoring + keyword extraction
 - Phase 7: AI provider layer + 4 helpers + Deep Analysis
 - Phase 8: Polish, accessibility, README, deploy
@@ -215,6 +221,25 @@ if ("entries" in section && Array.isArray(section.entries)) {
 }
 ```
 
+### PDF/DOCX Export Patterns
+**PDF Export** (`lib/export/pdf.ts`):
+- Uses `@react-pdf/renderer`'s `pdf()` function for programmatic blob generation
+- Dynamic template loading via `React.createElement` (not variable JSX components)
+- Template components in `lib/export/pdf-templates/` receive `{ resume, appearance }` props
+- `generatePdfBlob(resume)` → `Promise<Blob>`, `downloadPdf(resume, fileName?)`
+
+**DOCX Export** (`lib/export/docx.ts`):
+- Only for ATS-friendly templates (check via `isDocxSupported(templateId)`)
+- Uses `docx` package with `Document`, `Packer`, `Paragraph`, `TextRun`
+- Type-safe entry property access using `in` operator checks
+- `generateDocx(resume)` → `Promise<Blob>`, `downloadDocx(resume, fileName?)`
+
+**@react-pdf/renderer Style System**:
+- Use `StyleSheet.create()` for all styles
+- Flexbox-only layout (no CSS Grid)
+- Cast literal values with `as const` for `flexDirection`, `alignItems`, `textTransform`, `textDecoration`
+- Use `pt` units for font sizes in styles (e.g., `${fontSize}pt`)
+
 ### Navigation in Client Components
 Use `useRouter` from `next/navigation` instead of `window.location.href`:
 ```typescript
@@ -229,9 +254,6 @@ const result = safeSetItem(key, value);
 if (!result.success) { /* show quota banner */ }
 ```
 
-### Dynamic Routes in Next.js 16
-For dynamic routes using `useParams()`, add `export const dynamic = 'force-dynamic'` to the page component to prevent static prerendering issues.
-
 ## Important Files to Know
 
 | File | Purpose |
@@ -241,14 +263,15 @@ For dynamic routes using `useParams()`, add `export const dynamic = 'force-dynam
 | `lib/store/aiSettingsStore.ts` | AI provider keys, active provider |
 | `lib/templates/definitions.ts` | Template configs (single source of truth) |
 | `lib/templates/tokens.ts` | Design tokens, A4 dimensions |
+| `lib/export/pdf.ts` | PDF generation entry point, download helpers |
+| `lib/export/docx.ts` | DOCX generation entry point, download helpers |
+| `lib/export/pdf-templates/base.ts` | Shared PDF styles, type guards, utilities |
+| `lib/export/pdf-templates/*.tsx` | 6 template-specific PDF components |
 | `lib/constants/sampleData.ts` | Fresher sample data factory |
-| `lib/constants/fonts.ts` | ATS-safe font list |
 | `app/(dashboard)/layout.tsx` | Dashboard top nav, mobile menu |
 | `app/(dashboard)/dashboard/page.tsx` | Resume grid, empty state, actions |
-| `app/(dashboard)/builder/[id]/page.tsx` | Builder wizard (dynamic route) |
+| `app/(dashboard)/builder/[id]/page.tsx` | Builder wizard with export buttons |
 | `app/page.tsx` | Landing page with all marketing content |
-| `components/builder/SectionEditor.tsx` | Section form editor (largest component) |
-| `components/builder/AppearancePanel.tsx` | Appearance customization panel |
 
 ## Vercel Deployment
 
@@ -265,4 +288,3 @@ No environment variables required. Deploy directly:
 - **Font embedding** — use ATS-safe fonts from `ATS_SAFE_FONTS` constant
 - **Accessibility** — semantic HTML, labels, focus states, keyboard drag-drop
 - **Performance** — lazy-load heavy libs, landing page Lighthouse 90+
-- **Dynamic route handling** — use `export const dynamic = 'force-dynamic'` for pages with `useParams()`

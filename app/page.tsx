@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getAllTemplates } from "@/lib/templates/definitions";
 
 const features = [
   {
@@ -184,27 +185,26 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Object.entries({
-                classic: { name: "Classic", category: "ATS-Friendly", desc: "Traditional serif-leaning layout with ruled headings" },
-                minimal: { name: "Minimal", category: "ATS-Friendly", desc: "Clean whitespace-heavy layout, maximum readability" },
-                modern: { name: "Modern", category: "ATS-Friendly", desc: "Single column with tasteful accent color on headings" },
-                sidebar: { name: "Sidebar", category: "Designer", desc: "Two-column with colored sidebar for contact & skills" },
-                "bold-header": { name: "Bold Header", category: "Designer", desc: "Large colored header band with name and role" },
-                "creative-clean": { name: "Creative Clean", category: "Designer", desc: "Clean layout with accent shapes and distinctive headings" },
-              }).map(([id, template]) => (
-                <Card key={id} className="border-neutral-200 hover:border-blue-200 hover:shadow-lg transition-all">
+              {getAllTemplates().map((template) => (
+                <Card key={template.id} className="border-neutral-200 hover:border-blue-200 hover:shadow-lg transition-all">
                   <CardHeader>
                     <div className="flex items-center justify-between mb-2">
                       <CardTitle className="text-lg">{template.name}</CardTitle>
-                      <Badge variant={template.category === "ATS-Friendly" ? "default" : "secondary"} className="text-xs">
-                        {template.category}
+                      <Badge variant={template.category === "ats-friendly" ? "default" : "secondary"} className="text-xs">
+                        {template.category === "ats-friendly" ? "ATS-Friendly" : "Designer"}
                       </Badge>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm text-neutral-600 mb-4">{template.desc}</p>
-                    <div className="aspect-[210/297] bg-neutral-100 rounded border border-neutral-200 flex items-center justify-center">
-                      <span className="text-neutral-400 text-sm">Template Preview</span>
+                    <p className="text-sm text-neutral-600 mb-4">{template.description}</p>
+                    <div className="aspect-[210/297] bg-neutral-100 rounded border border-neutral-200 overflow-hidden">
+                      {template.thumbnail && (
+                        <img
+                          src={template.thumbnail}
+                          alt={`${template.name} template preview`}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
                     </div>
                   </CardContent>
                 </Card>

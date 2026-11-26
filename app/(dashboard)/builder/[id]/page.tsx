@@ -24,6 +24,8 @@ import { BuilderPreview } from "@/components/builder/BuilderPreview";
 import { BuilderWizard } from "@/components/builder/BuilderWizard";
 import { AppearancePanel } from "@/components/builder/AppearancePanel";
 import { SectionEditor } from "@/components/builder/SectionEditor";
+import { downloadPdf } from "@/lib/export/pdf";
+import { downloadDocx, isDocxSupported } from "@/lib/export/docx";
 
 export default function BuilderPage() {
   const params = useParams();
@@ -281,7 +283,7 @@ export default function BuilderPage() {
                 {/* Export buttons */}
                 <Tooltip>
                   <TooltipTrigger>
-                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5" onClick={() => { /* TODO: PDF export */ }}>
+                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5" onClick={() => downloadPdf(resume)}>
                       <Download className="h-4 w-4" />
                       PDF
                     </Button>
@@ -291,12 +293,12 @@ export default function BuilderPage() {
 
                 <Tooltip>
                   <TooltipTrigger>
-                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5" disabled={!isATSFriendly(resume.templateId)} onClick={() => { /* TODO: DOCX export */ }}>
+                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5" disabled={!isDocxSupported(resume.templateId)} onClick={() => downloadDocx(resume)}>
                       <Download className="h-4 w-4" />
                       DOCX
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>{isATSFriendly(resume.templateId) ? "Export DOCX" : "DOCX only for ATS-friendly templates"}</TooltipContent>
+                  <TooltipContent>{isDocxSupported(resume.templateId) ? "Export DOCX" : "DOCX only for ATS-friendly templates"}</TooltipContent>
                 </Tooltip>
               </div>
             </div>
@@ -461,7 +463,7 @@ export default function BuilderPage() {
               <ChevronLeft className="h-4 w-4 mr-2" />
               Back
             </Button>
-            <Button className="flex-1" onClick={() => { /* TODO: PDF export */ }}>
+            <Button className="flex-1" onClick={() => downloadPdf(resume)}>
               <Download className="h-4 w-4 mr-2" />
               Export PDF
             </Button>
