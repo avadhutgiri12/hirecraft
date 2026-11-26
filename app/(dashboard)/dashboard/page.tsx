@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Edit, Copy, Trash2, MoreVertical, FileText, Zap, Download, CheckCircle, Settings, Cog } from "lucide-react";
+import { Plus, Edit, Copy, Trash2, MoreVertical, FileText, Zap, Download, CheckCircle, Settings, Cog, ChevronRight } from "lucide-react";
 import { useResumeStore, selectResumes } from "@/lib/store/resumeStore";
 import type { Section } from "@/lib/store/types";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,13 @@ import { Label } from "@/components/ui/label";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { format } from "date-fns";
 import { createSampleData } from "@/lib/constants/sampleData";
+import { getEffectiveAppearance } from "@/lib/templates/definitions";
+import { ClassicTemplate } from "@/components/templates/ClassicTemplate";
+import { MinimalTemplate } from "@/components/templates/MinimalTemplate";
+import { ModernTemplate } from "@/components/templates/ModernTemplate";
+import { SidebarTemplate } from "@/components/templates/SidebarTemplate";
+import { BoldHeaderTemplate } from "@/components/templates/BoldHeaderTemplate";
+import { CreativeCleanTemplate } from "@/components/templates/CreativeCleanTemplate";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -29,13 +36,13 @@ export default function DashboardPage() {
   const [renameDialogOpen, setRenameDialogOpen] = useState<{ id: string; name: string } | null>(null);
   const [renameInput, setRenameInput] = useState("");
   const [creating, setCreating] = useState(false);
+  const [expandedResumeId, setExpandedResumeId] = useState<string | null>(null);
 
   const handleCreateResume = async (useSampleData = true) => {
     setCreating(true);
     try {
       const newId = createResume("Untitled Resume", useSampleData);
       if (useSampleData) {
-        // Apply sample data after creation
         setTimeout(() => {
           const resume = useResumeStore.getState().resumes.find(r => r.id === newId);
           if (resume) {
@@ -45,7 +52,6 @@ export default function DashboardPage() {
         }, 0);
       }
       setActiveResume(newId);
-      // Navigate to builder
       router.push(`/builder/${newId}`);
     } finally {
       setCreating(false);
@@ -103,180 +109,125 @@ export default function DashboardPage() {
     }
   };
 
+  const templateNames: Record<string, string> = {
+    classic: "Classic",
+    minimal: "Minimal",
+    modern: "Modern",
+    sidebar: "Sidebar",
+    "bold-header": "Bold Header",
+    "creative-clean": "Creative Clean",
+  };
+
+  const isATSFriendly = (templateId: string) => ["classic", "minimal", "modern"].includes(templateId);
+
+  // Template component map for preview
+  const templateComponents: Record<string, React.ComponentType<{ resume: any; appearance: any }>> = {
+    classic: ClassicTemplate,
+    minimal: MinimalTemplate,
+    modern: ModernTemplate,
+    sidebar: SidebarTemplate,
+    "bold-header": BoldHeaderTemplate,
+    "creative-clean": CreativeCleanTemplate,
+  };
+
   return (
     <TooltipProvider>
-      <div className="space-y-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="hc-container py-8 lg:py-12 space-y-8">
+        {/* Header — plain, no card wrapper */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-accent-faint">
           <div>
-            <h1 className="text-3xl font-bold text-neutral-900">My Resumes</h1>
-            <p className="text-neutral-600 mt-1">
+            <h1 className="text-fluid-2xl font-bold text-ink tracking-tight">My Resumes</h1>
+            <p className="text-fluid-sm text-ink-muted mt-1">
               Manage your resumes, track ATS scores, and export applications.
             </p>
           </div>
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={() => router.push("/dashboard/settings")}>
-              <Cog className="h-4 w-4 mr-2" />
+          <div className="flex flex-wrap gap-3">
+            <Button variant="ghost" size="pill-sm" onClick={() => router.push("/dashboard/settings")} className="gap-1.5">
+              <Cog className="h-4 w-4" />
               Settings
             </Button>
-            <Button variant="outline" onClick={() => handleCreateResume(false)}>
-              <Plus className="h-4 w-4 mr-2" />
+            <Button variant="outline" size="pill-sm" onClick={() => handleCreateResume(false)} className="gap-1.5">
+              <Plus className="h-4 w-4" />
               Blank Resume
             </Button>
-            <Button onClick={() => handleCreateResume(true)} disabled={creating}>
-              <Plus className="h-4 w-4 mr-2" />
+            <Button variant="pill" size="pill-sm" onClick={() => handleCreateResume(true)} disabled={creating} className="gap-1.5">
+              <Plus className="h-4 w-4" />
               {creating ? "Creating..." : "Create with Sample Data"}
             </Button>
           </div>
         </div>
 
-        {/* AI/ATS Tips Card */}
-        <Card className="border-blue-200 bg-blue-50">
-          <CardContent className="pt-6">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                <Zap className="h-5 w-5 text-blue-600" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-semibold text-neutral-900 mb-2">Quick Tips (No API Key Needed)</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-neutral-700">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Use action verbs: Built, Led, Improved, Reduced</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Add numbers: Increased sales by 25%, Managed team of 5</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                    <span>Match keywords from job descriptions in Skills section</span>
-                  </div>
+        {/* Tips Panel — inline, not a card with icon badge */}
+        <div className="bg-accent-light border border-accent-faint rounded-square p-4 lg:p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Zap className="h-5 w-5 text-accent flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-semibold text-ink">Quick Tips (No API Key Needed)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-ink-muted mt-2">
+                  <span>Use action verbs: Built, Led, Improved, Reduced</span>
+                  <span>Add numbers: Increased sales by 25%, Managed team of 5</span>
+                  <span>Match keywords from job descriptions in Skills section</span>
                 </div>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/settings")}>
-                <Settings className="h-4 w-4 mr-1" />
-                Add AI Key for More
-              </Button>
             </div>
-          </CardContent>
-        </Card>
+            <Button variant="ghost" size="pill-sm" onClick={() => router.push("/dashboard/settings")} className="gap-1.5 lg:ml-auto">
+              <Settings className="h-4 w-4" />
+              Add AI Key for More
+            </Button>
+          </div>
+        </div>
 
-        {/* Resume Grid */}
+        {/* Resume List — not a grid, a proper list with density */}
         {resumes.length === 0 ? (
-          /* Empty State */
-          <Card className="border-dashed border-neutral-300 bg-neutral-50/50">
-            <CardContent className="py-16 px-8 text-center">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <FileText className="h-8 w-8 text-neutral-400" />
-              </div>
-              <h3 className="text-xl font-semibold text-neutral-900 mb-2">No Resumes Yet</h3>
-              <p className="text-neutral-600 mb-6 max-w-md mx-auto">
+          /* Empty State — real content, not an illustration */
+          <Card variant="bordered" className="py-12 lg:py-16">
+            <CardContent className="text-center max-w-md mx-auto">
+              <FileText className="h-12 w-12 text-ink-faint mx-auto mb-4" />
+              <h3 className="text-fluid-xl font-bold text-ink mb-2">No Resumes Yet</h3>
+              <p className="text-ink-muted mb-6 leading-relaxed">
                 Create your first resume with our guided wizard. Start with sample data to see how it looks, or begin with a blank slate.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Button onClick={() => handleCreateResume(true)} size="lg">
-                  <Plus className="h-4 w-4 mr-2" />
+                <Button variant="pill" size="pill-lg" onClick={() => handleCreateResume(true)} className="gap-2">
+                  <Plus className="h-4 w-4" />
                   Create with Sample Data
                 </Button>
-                <Button variant="outline" onClick={() => handleCreateResume(false)} size="lg">
+                <Button variant="outline" size="pill-lg" onClick={() => handleCreateResume(false)} className="gap-2">
                   Start Blank
                 </Button>
               </div>
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {resumes.map((resume) => {
+          <div className="space-y-3">
+            {resumes.map((resume, index) => {
               const completion = getCompletionPercentage(resume);
               const atsScore = resume.atsScore || 0;
-              const templateName = resume.templateId.charAt(0).toUpperCase() + resume.templateId.slice(1).replace("-", " ");
+              const templateName = templateNames[resume.templateId] || resume.templateId;
+              const isExpanded = expandedResumeId === resume.id;
+              const effectiveAppearance = getEffectiveAppearance(resume.appearance, resume.templateId as any);
 
               return (
-                <Card key={resume.id} className="relative hover:shadow-lg transition-shadow group">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-neutral-900 truncate pr-4">{resume.name}</h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge variant="outline" className="text-xs">
-                            {templateName}
-                          </Badge>
-                          <Badge variant={atsScore > 0 ? "default" : "secondary"} className="text-xs">
-                            {atsScore > 0 ? `ATS: ${atsScore}%` : "Not scored"}
-                          </Badge>
-                        </div>
-                      </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger>
-                          <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => router.push(`/builder/${resume.id}`)}
-                            className="flex items-center gap-2"
-                          >
-                            <Edit className="h-4 w-4" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            const newId = duplicateResume(resume.id);
-                            router.push(`/builder/${newId}`);
-                          }} className="flex items-center gap-2">
-                            <Copy className="h-4 w-4" />
-                            Duplicate
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleRename(resume.id, resume.name)} className="flex items-center gap-2">
-                            <FileText className="h-4 w-4" />
-                            Rename
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(resume.id)}
-                            className="text-red-600 focus:text-red-600 flex items-center gap-2"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {/* Stats */}
-                    <div className="grid grid-cols-3 gap-4 text-center">
-                      <div className="p-3 bg-neutral-50 rounded-lg">
-                        <div className="text-2xl font-bold text-neutral-900">{atsScore || "-"}</div>
-                        <div className="text-xs text-neutral-500">ATS Score</div>
-                      </div>
-                      <div className="p-3 bg-neutral-50 rounded-lg">
-                        <div className="text-2xl font-bold text-neutral-900">{completion}%</div>
-                        <div className="text-xs text-neutral-500">Complete</div>
-                      </div>
-                      <div className="p-3 bg-neutral-50 rounded-lg">
-                        <div className="text-sm font-medium text-neutral-900">{formatDate(resume.updatedAt)}</div>
-                        <div className="text-xs text-neutral-500">Updated</div>
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-2 pt-2">
-                      <Button className="flex-1" variant="default" onClick={() => router.push(`/builder/${resume.id}`)}>
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit
-                      </Button>
-                      <Button className="flex-1" variant="outline" onClick={() => {
-                        // TODO: Implement PDF export
-                        alert("PDF export coming soon");
-                      }}>
-                        <Download className="h-4 w-4 mr-2" />
-                        PDF
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                <ResumeRow
+                  key={resume.id}
+                  resume={resume}
+                  templateName={templateName}
+                  completion={completion}
+                  atsScore={atsScore}
+                  isATSFriendly={isATSFriendly(resume.templateId)}
+                  effectiveAppearance={effectiveAppearance}
+                  isExpanded={isExpanded}
+                  onToggleExpand={() => setExpandedResumeId(isExpanded ? null : resume.id)}
+                  onEdit={() => router.push(`/builder/${resume.id}`)}
+                  onDuplicate={() => {
+                    const newId = duplicateResume(resume.id);
+                    router.push(`/builder/${newId}`);
+                  }}
+                  onRename={() => handleRename(resume.id, resume.name)}
+                  onDelete={() => handleDelete(resume.id)}
+                  index={index}
+                />
               );
             })}
           </div>
@@ -284,49 +235,40 @@ export default function DashboardPage() {
 
         {/* Delete Confirmation Dialog */}
         <Dialog open={!!deleteDialogOpen} onOpenChange={(open) => !open && setDeleteDialogOpen(null)}>
-          <DialogContent>
+          <DialogContent className="rounded-square">
             <DialogHeader>
               <DialogTitle>Delete Resume</DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="text-ink-muted">
                 Are you sure you want to delete this resume? This action cannot be undone.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDeleteDialogOpen(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={() => deleteDialogOpen && confirmDelete(deleteDialogOpen)}>
-                Delete
-              </Button>
+            <DialogFooter className="border-t border-accent-faint">
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(null)}>Cancel</Button>
+              <Button variant="destructive" onClick={() => deleteDialogOpen && confirmDelete(deleteDialogOpen)}>Delete</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Rename Dialog */}
         <Dialog open={!!renameDialogOpen} onOpenChange={(open) => !open && setRenameDialogOpen(null)}>
-          <DialogContent>
+          <DialogContent className="rounded-square">
             <DialogHeader>
               <DialogTitle>Rename Resume</DialogTitle>
             </DialogHeader>
             <div className="py-4">
-              <Label htmlFor="rename-input" className="block text-sm font-medium mb-2">
-                Resume Name
-              </Label>
+              <Label htmlFor="rename-input" className="block text-sm font-medium mb-2 text-ink">Resume Name</Label>
               <Input
                 id="rename-input"
                 value={renameInput}
                 onChange={(e) => setRenameInput(e.target.value)}
                 placeholder="Enter new name"
                 autoFocus
+                className="border-accent-faint"
               />
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setRenameDialogOpen(null)}>
-                Cancel
-              </Button>
-              <Button onClick={confirmRename} disabled={!renameInput.trim()}>
-                Save
-              </Button>
+            <DialogFooter className="border-t border-accent-faint">
+              <Button variant="outline" onClick={() => setRenameDialogOpen(null)}>Cancel</Button>
+              <Button onClick={confirmRename} disabled={!renameInput.trim()}>Save</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -334,3 +276,148 @@ export default function DashboardPage() {
     </TooltipProvider>
   );
 }
+
+/* ============================================================================
+   RESUME ROW — List item with expandable preview, no hover shadows, no stat cards
+   ============================================================================ */
+interface ResumeRowProps {
+  resume: { id: string; name: string; templateId: string; updatedAt: string; atsScore?: number; sections?: Section[] };
+  templateName: string;
+  completion: number;
+  atsScore: number;
+  isATSFriendly: boolean;
+  effectiveAppearance: any;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+  index: number;
+}
+
+function ResumeRow({
+  resume,
+  templateName,
+  completion,
+  atsScore,
+  isATSFriendly,
+  effectiveAppearance,
+  isExpanded,
+  onToggleExpand,
+  onEdit,
+  onDuplicate,
+  onRename,
+  onDelete,
+  index,
+}: ResumeRowProps) {
+  return (
+    <Card variant="sunken" className="motion-fade-up overflow-hidden" style={{ animationDelay: `${index * 60}ms` }}>
+      <CardContent className="p-0">
+        {/* Main row — always visible */}
+        <button
+          onClick={onToggleExpand}
+          className="w-full flex items-center gap-4 p-4 lg:p-6 hover:bg-ground-elevated transition-fast text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ground"
+          aria-expanded={isExpanded}
+        >
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h3 className="font-semibold text-ink truncate">{resume.name}</h3>
+              <Badge variant={isATSFriendly ? "default" : "secondary"} className="text-xs rounded-square px-2 py-1 whitespace-nowrap">
+                {templateName}
+              </Badge>
+              {atsScore > 0 && (
+                <Badge variant="default" className="text-xs rounded-square px-2 py-1 whitespace-nowrap bg-accent-light text-accent border-accent-faint">
+                  ATS: {atsScore}%
+                </Badge>
+              )}
+              {atsScore === 0 && (
+                <Badge variant="secondary" className="text-xs rounded-square px-2 py-1 whitespace-nowrap">
+                  Not scored
+                </Badge>
+              )}
+            </div>
+            <div className="flex items-center gap-4 mt-2 text-sm text-ink-muted">
+              <span>Updated {format(new Date(resume.updatedAt), "MMM d, yyyy")}</span>
+              <span className="flex items-center gap-1">
+                <CheckCircle className="h-3 w-3 text-accent" />
+                {completion}% complete
+              </span>
+            </div>
+          </div>
+
+          {/* Primary action — Edit */}
+          <Button variant="pill" size="pill-sm" className="gap-1.5 shrink-0">
+            Edit
+            <ChevronRight className="h-3 w-3" />
+          </Button>
+
+          {/* Overflow menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              <Button variant="ghost" size="icon-sm" className="text-ink-muted hover:text-ink">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="rounded-square border-accent-faint">
+              <DropdownMenuItem onClick={onDuplicate} className="flex items-center gap-2 rounded-square">
+                <Copy className="h-4 w-4" /> Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onRename} className="flex items-center gap-2 rounded-square">
+                <FileText className="h-4 w-4" /> Rename
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="border-accent-faint" />
+              <DropdownMenuItem onClick={onDelete} className="text-red-600 focus:text-red-600 flex items-center gap-2 rounded-square">
+                <Trash2 className="h-4 w-4" /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </button>
+
+        {/* Expanded preview — real resume render */}
+        {isExpanded && (
+          <div className="border-t border-accent-faint bg-ground-elevated animate-in slide-down-100 duration-200 ease-out">
+            <div className="p-4 lg:p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-medium text-ink">Live Preview — {templateName} Template</h4>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="pill-sm" onClick={onEdit} className="gap-1.5">
+                    <Edit className="h-3 w-3" />
+                    Open in Builder
+                  </Button>
+                  <Button variant="pill" size="pill-sm" onClick={onEdit} className="gap-1.5">
+                    <FileText className="h-3 w-3" />
+                    Edit
+                  </Button>
+                </div>
+              </div>
+              <div className="bg-neutral-100 rounded-square p-3 overflow-x-auto">
+                <div className="bg-white shadow-card rounded-square" style={{ width: '794px', minHeight: '1122px' }}>
+                  {templateComponents[resume.templateId] ? (
+                    React.createElement(templateComponents[resume.templateId], { resume, appearance: effectiveAppearance })
+                  ) : (
+                    React.createElement(ClassicTemplate, { resume, appearance: effectiveAppearance })
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Button variant="outline" size="pill-sm" className="gap-1.5" disabled>
+                  <Download className="h-3 w-3" />
+                  Export PDF
+                </Button>
+                <Button variant="outline" size="pill-sm" className="gap-1.5" disabled={!isATSFriendly}>
+                  <Download className="h-3 w-3" />
+                  Export DOCX
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// Need React for useState, format
+import React, { useState } from "react";
+import { CheckCircle } from "lucide-react";
