@@ -1,8 +1,28 @@
+<div align="center">
+
 # HireCraft
 
-**A completely free, privacy-first, ATS-friendly resume builder with optional bring-your-own-key (BYOK) AI helpers — built for students and freshers in India.**
+### Free, privacy-first, ATS-friendly resume builder for students and freshers in India
 
-No sign-up, no paywall, no ads, and no watermarks. Everything runs inside your browser with zero backend storage.
+No sign-up. No paywall. No ads. No watermark. Your resume never leaves your browser.
+
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Deploys on Vercel](https://img.shields.io/badge/Deploys_on-Vercel_Hobby-000000?logo=vercel&logoColor=white)](https://vercel.com/)
+
+</div>
+
+## Why HireCraft?
+
+Most "free" resume builders hide the PDF download behind a paywall or a watermark, and many export image-based PDFs that ATS software can't read. HireCraft fixes that:
+
+- **Actually free.** Build, score and export with no account and no payment.
+- **ATS-friendly by default.** Selectable-text PDFs and editable `.docx` files, plus a built-in ATS score against any job description.
+- **Private.** No backend, no database, no analytics. Resumes live in your browser's `localStorage`.
+- **AI only if you want it.** Bring your own API key (Gemini, OpenAI, Anthropic, Groq, OpenRouter or any OpenAI-compatible endpoint). Requests go straight from your browser to the provider.
+- **Made for Indian freshers.** CGPA or percentage, projects, internships, hackathons and certifications, with a sample fresher resume to start from.
 
 ---
 
@@ -161,3 +181,18 @@ HireCraft keeps template metadata and layout rules in a single source of truth s
   1. Add provider defaults to `DEFAULT_PROVIDERS` in `lib/store/aiSettingsStore.ts`.
   2. Implement its direct browser `fetch` handler in `lib/ai/providers.ts` (`callAIProvider`), handling `401/403`, `429`, timeouts, `AbortSignal`, and CORS errors.
   3. For new AI helpers in `lib/ai/helpers.ts`, define a Zod output schema, enforce the non-fabrication prompt rules, and parse with `callAIProviderJSON`.
+
+---
+
+## License
+
+No license file has been added yet, so all rights are reserved by default. Open an issue if you'd like to reuse the code.
+
+---
+
+## Author
+
+Built by **Avadhut Giri** ([@avadhutgiri12](https://github.com/avadhutgiri12)), who shares free tech and AI tools on Instagram at [@techie.addy](https://instagram.com/techie.addy).
+
+If HireCraft helped you land an interview, give the repo a ⭐ and share it with a friend who's job hunting.
+
